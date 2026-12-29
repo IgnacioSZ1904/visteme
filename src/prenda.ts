@@ -72,7 +72,13 @@ export type Analisis = {
   estilos: Estilo[]
 }
 
-export type Prenda = Alta & Partial<Analisis> & { colorSecundario?: Color; fotoUrl?: string }
+export type Prenda = Alta &
+  Partial<Analisis> & {
+    colorSecundario?: Color
+    fotoUrl?: string
+    valoracion?: number // Cómo le queda, de 1 a 5 estrellas.
+    nota?: string // Por qué.
+  }
 
 export type Resultado<T> =
   | { ok: true; valor: T }
@@ -129,6 +135,8 @@ export function validarFicha(
     colorSecundario: string
     temporadas: unknown[]
     estilos: unknown[]
+    valoracion?: string
+    nota?: string
   },
   pendiente: boolean,
 ): Resultado<Ficha> {
@@ -146,6 +154,7 @@ export function validarFicha(
     const errores = { ...(alta.ok ? {} : alta.errores), ...(analisis.ok ? {} : analisis.errores) }
     return { ok: false, errores }
   }
+  const valoracion = [1, 2, 3, 4, 5].find((n) => String(n) === datos.valoracion)
   return {
     ok: true,
     valor: {
@@ -153,6 +162,8 @@ export function validarFicha(
       ...analisis.valor,
       detalle: detalle.trim() || undefined,
       colorSecundario: esColor(datos.colorSecundario) ? datos.colorSecundario : undefined,
+      valoracion,
+      nota: valoracion ? datos.nota?.trim() || undefined : undefined,
     },
   }
 }
@@ -169,8 +180,11 @@ export function validarAnalisis(datos: unknown): Resultado<Analisis> {
   return { ok: true, valor: { tipo, temporadas, estilos } as Analisis }
 }
 
+// Lo que hace falta para buscar la foto de una prenda.
+export type Busqueda = Pick<Prenda, 'marca' | 'modelo' | 'tipo' | 'detalle' | 'color'>
+
 // El texto con el que se busca su foto: marca y modelo o, si no se saben, la descripción.
-export function textoDeBusqueda({ marca, modelo, tipo, detalle, color }: Prenda): string {
+export function textoDeBusqueda({ marca, modelo, tipo, detalle, color }: Busqueda): string {
   const partes = marca && modelo ? [marca, modelo] : [tipo ?? modelo, detalle]
   return [...partes, color].filter(Boolean).join(' ')
 }

@@ -63,7 +63,9 @@ beforeAll(async () => {
 }, 30_000)
 
 beforeEach(async () => {
-  await db.exec('delete from public.prendas; delete from storage.objects')
+  await db.exec(
+    'delete from public.prendas; delete from public.perfiles; delete from storage.objects',
+  )
   await como(ANA, "insert into prendas (talla, modelo, color) values ('M', 'Levis 501', 'azul')")
   await db.exec(`insert into storage.objects values ('fotos', '${ANA}/1.jpg')`)
 })
@@ -135,9 +137,28 @@ test.each([
   ['sin modelo ni tipo', "insert into prendas (talla, color) values ('M', 'azul')"],
   ['con una foto sin https', "update prendas set foto_url = 'javascript:alert(1)'"],
   ['con la imagen de otro', `update prendas set imagen = '${LUIS}/1.webp'`],
+  ['con seis estrellas', 'update prendas set valoracion = 6'],
   ['con un modelo larguísimo', "update prendas set modelo = repeat('x', 81)"],
 ])('rechaza una prenda %s', async (_caso, sql) => {
   await expect(como(ANA, sql)).rejects.toThrow('violates')
+})
+
+test('cada uno ve y cambia solo su perfil', async () => {
+  await como(ANA, 'insert into perfiles (altura) values (170)')
+  await como(LUIS, 'insert into perfiles (altura) values (180)')
+  expect((await como(ANA, 'select altura from perfiles')).rows).toEqual([{ altura: 170 }])
+  expect((await como(ANA, "update perfiles set ajuste = 'ancha'")).affectedRows).toBe(1)
+  await expect(como(ANA, `update perfiles set user_id = '${LUIS}'`)).rejects.toThrow()
+  await expect(como(null, 'select * from perfiles')).rejects.toThrow('permission denied')
+  await expect(como(ANA, 'update perfiles set altura = 20')).rejects.toThrow('violates')
+})
+
+test('al borrar la cuenta se borra su perfil', async () => {
+  const EVA = '00000000-0000-0000-0000-00000000000e'
+  await db.exec(`insert into auth.users values ('${EVA}')`)
+  await como(EVA, 'insert into perfiles (altura) values (165)')
+  await db.exec(`delete from auth.users where id = '${EVA}'`)
+  expect((await db.query(`select * from perfiles where user_id = '${EVA}'`)).rows).toEqual([])
 })
 
 test('desde la app nadie puede ver ni cambiar los tokens gastados', async () => {

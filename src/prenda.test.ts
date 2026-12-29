@@ -96,6 +96,17 @@ describe('ficha de una prenda guardada', () => {
     })
   })
 
+  test('guarda las estrellas y su explicación, que es opcional', () => {
+    const valorar = (valoracion: string, nota: string) => {
+      const r = validarFicha({ ...FICHA, valoracion, nota }, false)
+      return r.ok && [r.valor.valoracion, r.valor.nota]
+    }
+    expect(valorar('4', ' larga ')).toEqual([4, 'larga'])
+    expect(valorar('4', ' ')).toEqual([4, undefined])
+    expect(valorar('', 'larga')).toEqual([undefined, undefined])
+    expect(valorar('6', '')).toEqual([undefined, undefined])
+  })
+
   test('no deja vaciar lo obligatorio', () => {
     expect(fallos({ ...FICHA, talla: ' ' })).toEqual(['talla'])
     expect(fallos({ ...FICHA, marca: '' })).toEqual(['marca'])

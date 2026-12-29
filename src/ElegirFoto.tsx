@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { BOTON, ENLACE, ERROR } from './estilos.ts'
-import { type Prenda, textoDeBusqueda } from './prenda.ts'
+import { type Busqueda, textoDeBusqueda } from './prenda.ts'
 import { buscarFotos } from './prendas.ts'
 
 type Props = {
-  prenda: Prenda
+  prenda: Busqueda
   sinFoto: string
   ocupado: boolean
   alElegir: (foto: string) => void

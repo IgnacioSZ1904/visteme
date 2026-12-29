@@ -3,9 +3,17 @@ import Campo from './Campo.tsx'
 import ElegirFoto from './ElegirFoto.tsx'
 import { BOTON, CAMPO, ENLACE, ERROR } from './estilos.ts'
 import ImagenPrenda from './ImagenPrenda.tsx'
-import { COLORES, ESTILOS, estaPendiente, type Prenda, TEMPORADAS, validarFicha } from './prenda.ts'
+import {
+  type Busqueda,
+  COLORES,
+  ESTILOS,
+  estaPendiente,
+  TEMPORADAS,
+  validarFicha,
+} from './prenda.ts'
 import { archivarPrenda, borrarPrenda, corregirPrenda, type PrendaGuardada } from './prendas.ts'
 import SelectorTipo from './SelectorTipo.tsx'
+import Valoracion from './Valoracion.tsx'
 
 type Props = {
   prenda: PrendaGuardada
@@ -27,13 +35,15 @@ function leer(formulario: HTMLFormElement) {
     colorSecundario: texto('colorSecundario'),
     temporadas: datos.getAll('temporadas'),
     estilos: datos.getAll('estilos'),
+    valoracion: texto('valoracion'),
+    nota: texto('nota'),
   }
 }
 
 export default function RevisarPrenda({ prenda, recienAnadida, alTerminar, alVolver }: Props) {
   const formulario = useRef<HTMLFormElement>(null)
   const [foto, setFoto] = useState<string>() // Solo si se cambia.
-  const [aBuscar, setABuscar] = useState<Prenda>() // Lo escrito, mientras se elige otra foto.
+  const [aBuscar, setABuscar] = useState<Busqueda>() // Lo escrito, mientras se elige otra foto.
   const [confirmando, setConfirmando] = useState(false)
   const [errores, setErrores] = useState<Record<string, string>>({})
   const [ocupado, setOcupado] = useState(false)
@@ -92,12 +102,13 @@ export default function RevisarPrenda({ prenda, recienAnadida, alTerminar, alVol
         />
         <button
           type="button"
-          onClick={() => setABuscar(leer(formulario.current!) as Prenda)}
+          onClick={() => setABuscar(leer(formulario.current!) as Busqueda)}
           disabled={ocupado}
           className={ENLACE}
         >
           Cambiar foto
         </button>
+        <Valoracion inicial={prenda.valoracion} nota={prenda.nota} />
         <Campo titulo="Marca" error={errores.marca}>
           <input name="marca" defaultValue={prenda.marca} maxLength={80} className={CAMPO} />
         </Campo>

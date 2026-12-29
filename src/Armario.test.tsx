@@ -12,6 +12,8 @@ const armario = vi.hoisted(() => ({
   corregirPrenda: vi.fn(),
 }))
 vi.mock('./prendas.ts', () => armario)
+const perfiles = vi.hoisted(() => ({ cargarPerfil: vi.fn(), guardarPerfil: vi.fn() }))
+vi.mock('./perfiles.ts', () => perfiles)
 
 const FOTO = 'https://tienda.es/1.jpg'
 const ALTA = { marca: 'Alvaro Moreno', modelo: 'Oxford', talla: 'M', color: 'blanco' }
@@ -285,4 +287,56 @@ test('enseña la imagen guardada y, si no carga, la de la tienda', async () => {
   expect(imagen).toHaveAttribute('src', 'https://guardada/1')
   fireEvent.error(imagen)
   expect(screen.getByRole('img', { name: 'camisa' })).toHaveAttribute('src', FOTO)
+})
+
+test('valoro cómo me queda, lo explico y lo puedo quitar', async () => {
+  await abrir(COMPLETA)
+  expect(screen.queryByLabelText('¿Por qué? (opcional)')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByLabelText('4 estrellas'))
+  escribir('¿Por qué? (opcional)', 'Larga de mangas')
+  pulsar('Guardar')
+  await waitFor(() => expect(armario.corregirPrenda).toHaveBeenCalled())
+  expect(armario.corregirPrenda.mock.calls[0][1]).toMatchObject({
+    valoracion: 4,
+    nota: 'Larga de mangas',
+  })
+})
+
+test('quito una valoración anterior', async () => {
+  await abrir({ ...COMPLETA, valoracion: 2, nota: 'Me aprieta' })
+  expect(screen.getByLabelText('2 estrellas')).toBeChecked()
+  expect(screen.getByLabelText('¿Por qué? (opcional)')).toHaveValue('Me aprieta')
+  pulsar('Quitar')
+  pulsar('Guardar')
+  await waitFor(() => expect(armario.corregirPrenda).toHaveBeenCalled())
+  const [, ficha] = armario.corregirPrenda.mock.calls[0]
+  expect([ficha.valoracion, ficha.nota]).toEqual([undefined, undefined])
+})
+
+async function abrirTallas() {
+  render(<Armario />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Mis tallas' }))
+}
+
+test('guardo solo las tallas que quiero y vuelvo al armario', async () => {
+  perfiles.cargarPerfil.mockResolvedValue({ altura: 170, tallaArriba: 'M' })
+  await abrirTallas()
+  expect(await screen.findByLabelText('Altura (cm)')).toHaveValue('170')
+  escribir('Altura (cm)', '1,75')
+  pulsar('Guardar')
+  expect(screen.getByText(/en centímetros/)).toBeInTheDocument()
+  expect(perfiles.guardarPerfil).not.toHaveBeenCalled()
+
+  escribir('Altura (cm)', '')
+  escribir('Me gusta la ropa', 'ancha')
+  pulsar('Guardar')
+  expect(await screen.findByRole('button', { name: 'Añadir prenda' })).toBeInTheDocument()
+  expect(perfiles.guardarPerfil).toHaveBeenCalledWith({ tallaArriba: 'M', ajuste: 'ancha' })
+})
+
+test('si las tallas no cargan, lo dice y no deja guardar encima', async () => {
+  perfiles.cargarPerfil.mockRejectedValue(new Error('red'))
+  await abrirTallas()
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se han podido cargar')
+  expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument()
 })

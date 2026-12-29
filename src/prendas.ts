@@ -25,13 +25,15 @@ type Fila = {
   color_secundario: Color | null
   temporadas: Prenda['temporadas'] | null
   estilos: Prenda['estilos'] | null
+  valoracion: number | null
+  nota: string | null
 }
 
 export async function cargarPrendas(): Promise<PrendaGuardada[]> {
   const { data, error } = await supabase
     .from('prendas')
     .select(
-      'id, archivada, talla, color, marca, modelo, detalle, foto_url, imagen, tipo, color_secundario, temporadas, estilos',
+      'id, archivada, talla, color, marca, modelo, detalle, foto_url, imagen, tipo, color_secundario, temporadas, estilos, valoracion, nota',
     )
     .order('creada', { ascending: false })
     .overrideTypes<Fila[], { merge: false }>()
@@ -54,6 +56,8 @@ export async function cargarPrendas(): Promise<PrendaGuardada[]> {
     colorSecundario: fila.color_secundario ?? undefined,
     temporadas: fila.temporadas ?? undefined,
     estilos: fila.estilos ?? undefined,
+    valoracion: fila.valoracion ?? undefined,
+    nota: fila.nota ?? undefined,
   }))
 }
 
@@ -171,6 +175,8 @@ export async function corregirPrenda(
       color_secundario: ficha.colorSecundario ?? null,
       temporadas: ficha.temporadas ?? null,
       estilos: ficha.estilos ?? null,
+      valoracion: ficha.valoracion ?? null,
+      nota: ficha.nota ?? null,
     })
     .eq('id', prenda.id)
   if (error) {
