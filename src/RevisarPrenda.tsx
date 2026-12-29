@@ -1,11 +1,11 @@
 import { type FormEvent, useState } from 'react'
 import { corregirPrenda, type PrendaGuardada } from './prendas.ts'
 import { BOTON, CAMPO, ERROR } from './estilos.ts'
-import { COLORES, ESTILOS, TEMPORADAS, TIPOS, validarAnalisis, ZONAS } from './prenda.ts'
+import ImagenPrenda from './ImagenPrenda.tsx'
+import { type Color, COLORES, ESTILOS, TEMPORADAS, validarAnalisis } from './prenda.ts'
+import SelectorTipo from './SelectorTipo.tsx'
 
 type Props = { prenda: PrendaGuardada; alTerminar: () => void }
-
-const TIPOS_Y_ZONAS = Object.entries(TIPOS)
 
 export default function RevisarPrenda({ prenda, alTerminar }: Props) {
   const [errores, setErrores] = useState<Record<string, string>>({})
@@ -16,8 +16,6 @@ export default function RevisarPrenda({ prenda, alTerminar }: Props) {
     const datos = new FormData(evento.currentTarget)
     const analisis = validarAnalisis({
       tipo: datos.get('tipo'),
-      color: datos.get('color'),
-      colorSecundario: datos.get('colorSecundario') || null,
       temporadas: datos.getAll('temporadas'),
       estilos: datos.getAll('estilos'),
     })
@@ -26,7 +24,11 @@ export default function RevisarPrenda({ prenda, alTerminar }: Props) {
 
     setGuardando(true)
     try {
-      await corregirPrenda(prenda.id, analisis.valor)
+      await corregirPrenda(prenda.id, {
+        ...analisis.valor,
+        color: datos.get('color') as Color,
+        colorSecundario: (datos.get('colorSecundario') as Color) || undefined,
+      })
       alTerminar()
     } catch (error) {
       console.error(error)
@@ -38,18 +40,10 @@ export default function RevisarPrenda({ prenda, alTerminar }: Props) {
   return (
     <form onSubmit={guardar} className="flex w-full max-w-sm flex-col gap-4 text-left">
       <h2 className="text-xl font-semibold">¿Está bien?</h2>
-      <img src={prenda.fotoUrl} alt="" className="max-h-64 w-full rounded-xl object-contain" />
+      <ImagenPrenda prenda={prenda} className="h-64 w-full rounded-xl" />
       <label className="block">
         Tipo
-        <select name="tipo" defaultValue={prenda.tipo} className={CAMPO}>
-          {ZONAS.map((zona) => (
-            <optgroup key={zona} label={zona}>
-              {TIPOS_Y_ZONAS.filter(([, z]) => z === zona).map(([tipo]) => (
-                <option key={tipo}>{tipo}</option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
+        <SelectorTipo name="tipo" defaultValue={prenda.tipo} className={CAMPO} />
       </label>
       <label className="block">
         Color

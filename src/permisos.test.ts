@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { PGlite } from '@electric-sql/pglite'
-import { beforeAll, beforeEach, describe, expect, test } from 'vitest'
+import { beforeAll, beforeEach, expect, test } from 'vitest'
 
 const migraciones = import.meta.glob<string>('../supabase/migrations/*.sql', {
   query: '?raw',
@@ -32,7 +32,13 @@ const SUPABASE = `
 const ANA = '00000000-0000-0000-0000-00000000000a'
 const LUIS = '00000000-0000-0000-0000-00000000000b'
 
+const PRENDAS_ANTERIORES = `
+  insert into prendas (user_id, talla, foto) values ('${ANA}', 'M', '${ANA}/1.jpg');
+  insert into prendas (user_id, talla, modelo, color) values ('${ANA}', '42', 'Levis 501', 'azul');
+`
+
 const db = new PGlite()
+let anteriores: unknown[]
 
 async function como(usuario: string | null, sql: string) {
   await db.exec(`
@@ -48,61 +54,69 @@ async function como(usuario: string | null, sql: string) {
 
 beforeAll(async () => {
   await db.exec(SUPABASE)
-  for (const ruta of Object.keys(migraciones).sort()) await db.exec(migraciones[ruta])
   await db.exec(`insert into auth.users values ('${ANA}'), ('${LUIS}')`)
+  for (const ruta of Object.keys(migraciones).sort()) {
+    if (ruta.includes('sin_foto_propia')) await db.exec(PRENDAS_ANTERIORES)
+    await db.exec(migraciones[ruta])
+  }
+  anteriores = (await db.query('select modelo from prendas')).rows
 }, 30_000)
 
 beforeEach(async () => {
   await db.exec('delete from public.prendas; delete from storage.objects')
   await como(ANA, "insert into prendas (talla, modelo, color) values ('M', 'Levis 501', 'azul')")
-  await como(ANA, `insert into storage.objects values ('fotos', '${ANA}/1.jpg')`)
+  await db.exec(`insert into storage.objects values ('fotos', '${ANA}/1.jpg')`)
 })
 
-describe.each([
-  ['prendas', "update prendas set talla = 'L'", 'delete from prendas'],
-  [
-    'storage.objects',
-    `update storage.objects set name = '${LUIS}/1.jpg'`,
-    'delete from storage.objects',
-  ],
-])('%s', (tabla, cambiar, borrar) => {
-  test('su dueño la ve', async () => {
-    expect((await como(ANA, `select * from ${tabla}`)).rows).toHaveLength(1)
-  })
-
-  test('otro usuario no la ve, ni la cambia, ni la borra', async () => {
-    expect((await como(LUIS, `select * from ${tabla}`)).rows).toHaveLength(0)
-    expect((await como(LUIS, cambiar)).affectedRows).toBe(0)
-    expect((await como(LUIS, borrar)).affectedRows).toBe(0)
-    expect((await como(ANA, `select * from ${tabla}`)).rows).toHaveLength(1)
-  })
+test('al dejar las fotos propias solo se borran las prendas que tenían una', () => {
+  expect(anteriores).toEqual([{ modelo: 'Levis 501' }])
 })
 
-test('sin sesión no se ve ninguna prenda ni foto', async () => {
+test('su dueño ve la prenda', async () => {
+  expect((await como(ANA, 'select * from prendas')).rows).toHaveLength(1)
+})
+
+test('otro usuario no la ve, ni la cambia, ni la borra', async () => {
+  expect((await como(LUIS, 'select * from prendas')).rows).toHaveLength(0)
+  expect((await como(LUIS, "update prendas set talla = 'L'")).affectedRows).toBe(0)
+  expect((await como(LUIS, 'delete from prendas')).affectedRows).toBe(0)
+  expect((await como(ANA, 'select * from prendas')).rows).toHaveLength(1)
+})
+
+test('sin sesión no se ve ninguna prenda', async () => {
   await expect(como(null, 'select * from prendas')).rejects.toThrow('permission denied')
-  expect((await como(null, 'select * from storage.objects')).rows).toHaveLength(0)
 })
 
-test('nadie puede guardar una prenda ni una foto a nombre de otro', async () => {
+test('nadie puede guardar una prenda a nombre de otro', async () => {
   await expect(
-    como(LUIS, `insert into prendas (user_id, talla, foto) values ('${ANA}', 'M', 'x.jpg')`),
+    como(
+      LUIS,
+      `insert into prendas (user_id, talla, tipo, color) values ('${ANA}', 'M', 'polo', 'azul')`,
+    ),
   ).rejects.toThrow('row-level security')
   await expect(como(ANA, `update prendas set user_id = '${LUIS}'`)).rejects.toThrow(
     'row-level security',
   )
+})
+
+test('ya no se pueden ver ni subir fotos propias', async () => {
+  expect((await como(ANA, 'select * from storage.objects')).rows).toHaveLength(0)
   await expect(
-    como(LUIS, `insert into storage.objects values ('fotos', '${ANA}/2.jpg')`),
+    como(ANA, `insert into storage.objects values ('fotos', '${ANA}/2.jpg')`),
   ).rejects.toThrow('row-level security')
 })
 
-test('el almacén de fotos es privado', async () => {
-  expect((await db.query('select public from storage.buckets')).rows).toEqual([{ public: false }])
+test('acepta una prenda sin modelo si tiene tipo', async () => {
+  await como(ANA, "insert into prendas (talla, tipo, color) values ('M', 'polo', 'azul')")
 })
 
 test.each([
-  ['sin talla', "insert into prendas (foto) values ('x.jpg')"],
-  ['con la talla en blanco', "insert into prendas (talla, foto) values (' ', 'x.jpg')"],
-  ['sin foto ni color', "insert into prendas (talla, modelo) values ('M', 'Levis 501')"],
+  ['sin talla', "insert into prendas (tipo, color) values ('polo', 'azul')"],
+  ['con la talla en blanco', "insert into prendas (talla, tipo, color) values (' ', 'polo', 'azul')"],
+  ['sin color', "insert into prendas (talla, tipo) values ('M', 'polo')"],
+  ['sin modelo ni tipo', "insert into prendas (talla, color) values ('M', 'azul')"],
+  ['con una foto sin https', "update prendas set foto_url = 'javascript:alert(1)'"],
+  ['con un modelo larguísimo', "update prendas set modelo = repeat('x', 81)"],
 ])('rechaza una prenda %s', async (_caso, sql) => {
   await expect(como(ANA, sql)).rejects.toThrow('violates')
 })

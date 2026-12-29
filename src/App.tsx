@@ -19,7 +19,7 @@ export default function App() {
       {sesion === null && <Login />}
       {sesion && (
         <>
-          <Armario key={sesion.user.id} usuario={sesion.user.id} />
+          <Armario key={sesion.user.id} />
           <button
             type="button"
             onClick={() => supabase.auth.signOut({ scope: 'local' })}

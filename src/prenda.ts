@@ -55,24 +55,25 @@ export type Temporada = (typeof TEMPORADAS)[number]
 export const ESTILOS = ['casual', 'elegante', 'deporte', 'fiesta'] as const
 export type Estilo = (typeof ESTILOS)[number]
 
-// Lo que introduce el usuario: foto y talla, o modelo, talla y color.
+// Lo que introduce el usuario: marca y modelo o, si no los sabe, el tipo de prenda.
 export type Alta = {
   talla: string
-  foto?: string
+  color: Color
+  marca?: string
   modelo?: string
-  color?: Color
+  tipo?: Tipo
+  detalle?: string
+  fotoUrl?: string
 }
 
-// Lo que propone el LLM a partir de la foto o de la descripción.
+// Lo que propone el LLM a partir del texto.
 export type Analisis = {
   tipo: Tipo
-  color: Color
-  colorSecundario?: Color
   temporadas: Temporada[]
   estilos: Estilo[]
 }
 
-export type Prenda = Alta & Partial<Analisis>
+export type Prenda = Alta & Partial<Analisis> & { colorSecundario?: Color }
 
 export type Resultado<T> =
   | { ok: true; valor: T }
@@ -92,51 +93,46 @@ function esListaDe<T>(valor: unknown, permitidos: readonly T[]): valor is T[] {
 
 export function validarAlta(datos: {
   talla?: string
-  foto?: string
-  modelo?: string
   color?: string
+  marca?: string
+  modelo?: string
+  tipo?: string
+  detalle?: string
 }): Resultado<Alta> {
-  const talla = datos.talla?.trim() ?? ''
-  const modelo = datos.modelo?.trim() || undefined
-  const foto = datos.foto || undefined
-  const color = esColor(datos.color) ? datos.color : undefined
+  const limpio = (texto?: string) => texto?.trim() || undefined
+  const talla = limpio(datos.talla)
+  const marca = limpio(datos.marca)
+  const modelo = limpio(datos.modelo)
+  const detalle = limpio(datos.detalle)
+  const { color, tipo } = datos
   const errores: Record<string, string> = {}
 
   if (!talla) errores.talla = 'Falta la talla'
-  if (!foto && !modelo) errores.modelo = 'Sin foto hace falta el modelo'
-  if (!foto && !color) errores.color = 'Sin foto hace falta el color'
-  if (datos.color && !color) errores.color = 'El color no está en la lista'
+  if (!esColor(color)) errores.color = 'Falta el color'
+  if (tipo === undefined) {
+    if (!marca) errores.marca = 'Falta la marca'
+    if (!modelo) errores.modelo = 'Falta el modelo'
+  } else if (!esTipo(tipo)) {
+    errores.tipo = 'Falta el tipo de prenda'
+  }
 
   if (Object.keys(errores).length > 0) return { ok: false, errores }
-  return { ok: true, valor: { talla, foto, modelo, color } }
+  return { ok: true, valor: { talla, color, marca, modelo, tipo, detalle } as Alta }
 }
 
 export function validarAnalisis(datos: unknown): Resultado<Analisis> {
-  const { tipo, color, colorSecundario, temporadas, estilos } = (datos ?? {}) as Record<
-    string,
-    unknown
-  >
+  const { tipo, temporadas, estilos } = (datos ?? {}) as Record<string, unknown>
   const errores: Record<string, string> = {}
 
   if (!esTipo(tipo)) errores.tipo = 'El tipo no está en la lista'
-  if (!esColor(color)) errores.color = 'El color no está en la lista'
-  if (colorSecundario != null && !esColor(colorSecundario)) {
-    errores.colorSecundario = 'El color secundario no está en la lista'
-  }
   if (!esListaDe(temporadas, TEMPORADAS)) errores.temporadas = 'Hay temporadas que no valen o faltan'
   if (!esListaDe(estilos, ESTILOS)) errores.estilos = 'Hay estilos que no valen o faltan'
 
   if (Object.keys(errores).length > 0) return { ok: false, errores }
-  const analisis = { tipo, color, temporadas, estilos } as Analisis
-  if (colorSecundario != null) analisis.colorSecundario = colorSecundario as Color
-  return { ok: true, valor: analisis }
+  return { ok: true, valor: { tipo, temporadas, estilos } as Analisis }
 }
 
-// El color que indicó el usuario manda sobre el que propone el LLM.
-export function completarPrenda(alta: Alta, analisis: Analisis): Prenda {
-  return { ...alta, ...analisis, color: alta.color ?? analisis.color }
-}
-
+// Le faltan los datos que completa el LLM.
 export function estaPendiente(prenda: Prenda): boolean {
-  return prenda.tipo === undefined
+  return prenda.temporadas === undefined
 }

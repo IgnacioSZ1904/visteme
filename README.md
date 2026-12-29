@@ -33,6 +33,11 @@ npx supabase@3 link
 npx supabase@3 db push --remote
 ```
 
-## Análisis de fotos
+## Funciones de Vercel
 
-`api/analizar.ts` es una función de Vercel que envía la foto a Groq. Necesita `GROQ_API_KEY` y `SUPABASE_SECRET_KEY` en las variables de entorno de Vercel. No funciona con `npm run dev`: ahí la prenda se guarda y queda pendiente de analizar.
+| Función | Qué hace | Variables de entorno |
+| --- | --- | --- |
+| `api/fotos.ts` | Busca fotos de la prenda con Tavily. La app guarda solo el enlace | `TAVILY_API_KEY` |
+| `api/analizar.ts` | Propone tipo, temporadas y estilos con Groq | `GROQ_API_KEY`, `SUPABASE_SECRET_KEY` |
+
+No funcionan con `npm run dev`: ahí la prenda se guarda sin foto y con los datos pendientes.

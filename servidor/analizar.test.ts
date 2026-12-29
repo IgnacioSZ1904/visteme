@@ -7,22 +7,27 @@ vi.mock('@supabase/supabase-js', () => ({ createClient }))
 
 const VALIDO = {
   tipo: 'camisa',
-  color: 'blanco',
-  colorSecundario: null,
   temporadas: ['verano'],
   estilos: ['elegante'],
 }
 
-let prenda: { foto: string | null; color: string | null; tipo: string | null } | null
+const OXFORD = {
+  marca: 'Alvaro Moreno',
+  modelo: 'Oxford Solid',
+  color: 'blanco',
+  tipo: null as string | null,
+  detalle: null,
+  temporadas: null as string[] | null,
+}
+
+let prenda: typeof OXFORD | null
 const getUser = vi.fn()
-const download = vi.fn()
 const update = vi.fn()
 const insert = vi.fn()
 const groq = vi.fn()
 
 const usuario = {
   auth: { getUser },
-  storage: { from: () => ({ download }) },
   from: () => ({
     select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: prenda }) }) }),
     update,
@@ -33,7 +38,7 @@ const servidor = { from: () => ({ insert }) }
 function respuestaGroq(contenido: unknown) {
   return Response.json({
     choices: [{ message: { content: JSON.stringify(contenido) } }],
-    usage: { total_tokens: 2900 },
+    usage: { total_tokens: 290 },
   })
 }
 
@@ -56,9 +61,8 @@ beforeEach(() => {
   vi.stubGlobal('fetch', groq)
   vi.spyOn(console, 'error').mockImplementation(() => {})
   createClient.mockImplementation((_url, clave) => (clave === 'secreta' ? servidor : usuario))
-  prenda = { foto: 'ana/1.jpg', color: null, tipo: null }
+  prenda = OXFORD
   getUser.mockResolvedValue({ data: { user: { id: 'ana' } }, error: null })
-  download.mockResolvedValue({ data: new Blob(['foto'], { type: 'image/jpeg' }) })
   update.mockReturnValue({ eq: async () => ({ error: null }) })
   insert.mockResolvedValue({ error: null })
   groq.mockImplementation(async () => respuestaGroq(VALIDO))
@@ -72,28 +76,34 @@ test('completa la prenda y apunta los tokens', async () => {
   expect((await pedir()).status).toBe(200)
   expect(update).toHaveBeenCalledWith({
     tipo: 'camisa',
-    color: 'blanco',
-    color_secundario: null,
     temporadas: ['verano'],
     estilos: ['elegante'],
   })
-  expect(insert).toHaveBeenCalledWith({ user_id: 'ana', modelo: 'qwen/qwen3.8-27b', tokens: 2900 })
+  expect(insert).toHaveBeenCalledWith({ user_id: 'ana', modelo: 'qwen/qwen3.8-27b', tokens: 290 })
 })
 
-test('lee la prenda y la foto con la sesión de la persona, no con la clave secreta', async () => {
+test('lee la prenda con la sesión de la persona, no con la clave secreta', async () => {
   await pedir()
   expect(createClient).toHaveBeenCalledWith(
     'https://x.supabase.co',
     'publica',
     expect.objectContaining({ global: { headers: { Authorization: 'Bearer token-de-ana' } } }),
   )
-  expect(download).toHaveBeenCalledWith('ana/1.jpg')
 })
 
-test('no cambia el color que indicó la persona', async () => {
-  prenda = { foto: 'ana/1.jpg', color: 'beige', tipo: null }
+test('envía a Groq los datos de la prenda, sin imágenes', async () => {
   await pedir()
-  expect(update).toHaveBeenCalledWith(expect.objectContaining({ color: 'beige' }))
+  const { messages } = JSON.parse(groq.mock.calls[0][1].body)
+  const { temporadas: _, ...descripcion } = OXFORD
+  expect(JSON.parse(messages.at(-1).content)).toEqual(descripcion)
+})
+
+test('no cambia lo que indicó la persona', async () => {
+  prenda = { ...OXFORD, tipo: 'polo' }
+  await pedir()
+  const cambios = update.mock.calls[0][0]
+  expect(cambios.tipo).toBe('polo')
+  expect(Object.keys(cambios)).toEqual(['tipo', 'temporadas', 'estilos'])
 })
 
 test('sin sesión no llama a Groq', async () => {
@@ -104,8 +114,7 @@ test('sin sesión no llama a Groq', async () => {
 
 test.each([
   ['la prenda es de otra persona', () => (prenda = null), 404],
-  ['la foto es de otra persona', () => download.mockResolvedValue({ data: null }), 404],
-  ['ya está analizada', () => (prenda = { foto: 'a', color: null, tipo: 'polo' }), 409],
+  ['ya está completa', () => (prenda = { ...OXFORD, temporadas: ['verano'] }), 409],
 ])('no llama a Groq si %s', async (_caso, preparar, estado) => {
   preparar()
   expect((await pedir()).status).toBe(estado)

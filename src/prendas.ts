@@ -1,44 +1,40 @@
-import type { Alta, Analisis, Prenda } from './prenda.ts'
+import type { Alta, Analisis, Color, Prenda } from './prenda.ts'
 import { supabase } from './supabase.ts'
 
-export type PrendaGuardada = Prenda & { id: string; fotoUrl?: string }
+export type PrendaGuardada = Prenda & { id: string }
 
 type Fila = {
   id: string
   talla: string
-  foto: string | null
+  color: Color
+  marca: string | null
   modelo: string | null
-  color: Prenda['color'] | null
+  detalle: string | null
+  foto_url: string | null
   tipo: Prenda['tipo'] | null
-  color_secundario: Prenda['colorSecundario'] | null
+  color_secundario: Color | null
   temporadas: Prenda['temporadas'] | null
   estilos: Prenda['estilos'] | null
 }
 
-const UNA_HORA = 60 * 60
-
 export async function cargarPrendas(): Promise<PrendaGuardada[]> {
   const { data, error } = await supabase
     .from('prendas')
-    .select('id, talla, foto, modelo, color, tipo, color_secundario, temporadas, estilos')
+    .select(
+      'id, talla, color, marca, modelo, detalle, foto_url, tipo, color_secundario, temporadas, estilos',
+    )
     .order('creada', { ascending: false })
     .overrideTypes<Fila[], { merge: false }>()
   if (error) throw error
 
-  const rutas = data.flatMap((fila) => fila.foto ?? [])
-  const enlaces = new Map<string | null, string>()
-  if (rutas.length > 0) {
-    const firmadas = await supabase.storage.from('fotos').createSignedUrls(rutas, UNA_HORA)
-    for (const { path, signedUrl } of firmadas.data ?? []) if (signedUrl) enlaces.set(path, signedUrl)
-  }
-
   return data.map((fila) => ({
     id: fila.id,
     talla: fila.talla,
-    foto: fila.foto ?? undefined,
-    fotoUrl: enlaces.get(fila.foto),
+    color: fila.color,
+    marca: fila.marca ?? undefined,
     modelo: fila.modelo ?? undefined,
-    color: fila.color ?? undefined,
+    detalle: fila.detalle ?? undefined,
+    fotoUrl: fila.foto_url ?? undefined,
     tipo: fila.tipo ?? undefined,
     colorSecundario: fila.color_secundario ?? undefined,
     temporadas: fila.temporadas ?? undefined,
@@ -46,59 +42,64 @@ export async function cargarPrendas(): Promise<PrendaGuardada[]> {
   }))
 }
 
-export async function guardarPrenda(
-  usuario: string,
-  alta: Omit<Alta, 'foto'>,
-  foto: Blob,
-): Promise<string> {
+export async function guardarPrenda({ fotoUrl, ...alta }: Alta): Promise<string> {
   const id = crypto.randomUUID()
-  const ruta = `${usuario}/${id}.jpg`
-  const fotos = supabase.storage.from('fotos')
-
-  const subida = await fotos.upload(ruta, foto, { contentType: 'image/jpeg' })
-  if (subida.error) throw subida.error
-
-  const { error } = await supabase
-    .from('prendas')
-    .insert({ id, foto: ruta, talla: alta.talla, modelo: alta.modelo, color: alta.color })
-  if (error) {
-    await fotos.remove([ruta])
-    throw error
-  }
+  const { error } = await supabase.from('prendas').insert({ id, ...alta, foto_url: fotoUrl })
+  if (error) throw error
   return id
 }
 
-// Devuelve el mensaje de error, o undefined si ha ido bien.
-export async function analizarPrenda(id: string): Promise<string | undefined> {
+export async function cambiarFoto(id: string, fotoUrl: string): Promise<void> {
+  const { error } = await supabase.from('prendas').update({ foto_url: fotoUrl }).eq('id', id)
+  if (error) throw error
+}
+
+// Llama a una función de Vercel con la sesión de la persona. El error es un mensaje para mostrar.
+async function llamar<T>(
+  ruta: string,
+  cuerpo: object,
+  general: string,
+): Promise<{ datos: T; error?: undefined } | { error: string }> {
   const { data } = await supabase.auth.getSession()
-  const general = 'No se ha podido analizar la foto. Prueba más tarde.'
   try {
-    const r = await fetch('/api/analizar', {
+    const r = await fetch(ruta, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${data.session?.access_token}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ id }),
+      body: JSON.stringify(cuerpo),
     })
-    if (r.ok) return undefined
-    const { error } = (await r.json()) as { error?: string }
-    return error ?? general
+    const datos = (await r.json()) as T & { error?: string }
+    return r.ok ? { datos } : { error: datos.error ?? general }
   } catch {
-    return general
+    return { error: general }
   }
 }
 
-export async function corregirPrenda(id: string, analisis: Analisis): Promise<void> {
+export type Busqueda = { marca: string; modelo: string; color: Color }
+
+export function buscarFotos({ marca, modelo, color }: Busqueda) {
+  return llamar<{ fotos: string[] }>(
+    '/api/fotos',
+    { marca, modelo, color },
+    'No se han podido buscar fotos. Prueba más tarde.',
+  )
+}
+
+// Devuelve el mensaje de error, o undefined si ha ido bien.
+export async function analizarPrenda(id: string): Promise<string | undefined> {
+  const general = 'La IA no ha podido completar la prenda. Prueba más tarde.'
+  return (await llamar('/api/analizar', { id }, general)).error
+}
+
+export type Correccion = Analisis & { color: Color; colorSecundario?: Color }
+
+export async function corregirPrenda(id: string, correccion: Correccion): Promise<void> {
+  const { colorSecundario, ...datos } = correccion
   const { error } = await supabase
     .from('prendas')
-    .update({
-      tipo: analisis.tipo,
-      color: analisis.color,
-      color_secundario: analisis.colorSecundario ?? null,
-      temporadas: analisis.temporadas,
-      estilos: analisis.estilos,
-    })
+    .update({ ...datos, color_secundario: colorSecundario ?? null })
     .eq('id', id)
   if (error) throw error
 }

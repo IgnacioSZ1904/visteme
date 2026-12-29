@@ -1,4 +1,4 @@
-import { COLORES, ESTILOS, TEMPORADAS, TIPOS } from '../src/prenda.js'
+import { ESTILOS, TEMPORADAS, TIPOS } from '../src/prenda.js'
 
 // Todo lo que depende del proveedor del LLM está en este archivo.
 const URL_GROQ = 'https://api.groq.com/openai/v1/chat/completions'
@@ -8,29 +8,33 @@ const ESQUEMA = {
   type: 'object',
   properties: {
     tipo: { type: 'string', enum: Object.keys(TIPOS) },
-    color: { type: 'string', enum: COLORES },
-    colorSecundario: { type: ['string', 'null'], enum: [...COLORES, null] },
     temporadas: { type: 'array', items: { type: 'string', enum: TEMPORADAS } },
     estilos: { type: 'array', items: { type: 'string', enum: ESTILOS } },
   },
-  required: ['tipo', 'color', 'colorSecundario', 'temporadas', 'estilos'],
+  required: ['tipo', 'temporadas', 'estilos'],
   additionalProperties: false,
 }
 
-const INSTRUCCIONES = `Clasifica la prenda principal de la foto para un armario virtual.
-- tipo: el que más se parezca de la lista.
-- color: el que ocupa más superficie de la prenda, sin contar el fondo.
-- colorSecundario: solo si hay otro color claramente visible; si no, null.
-- temporadas: todas en las que se pueda llevar, al menos una.
-- estilos: todos los que encajen, al menos uno.`
+const INSTRUCCIONES = `Clasifica una prenda para un armario virtual. El usuario te da sus datos en JSON.
+- tipo: el que más se parezca de la lista. Si los datos ya traen un tipo, repítelo.
+- temporadas: todas en las que se suela llevar en España, al menos una.
+- estilos: todos los que encajen, al menos uno.
+Usa lo que sepas de la marca y el modelo.`
+
+export type Descripcion = {
+  marca: string | null
+  modelo: string | null
+  color: string
+  tipo: string | null
+  detalle: string | null
+}
 
 export class LimiteAgotado extends Error {}
 
-export async function analizarFoto(
-  foto: Blob,
+export async function clasificarPrenda(
+  prenda: Descripcion,
   clave: string,
 ): Promise<{ respuesta: unknown; tokens: number }> {
-  const base64 = Buffer.from(await foto.arrayBuffer()).toString('base64')
   const r = await fetch(URL_GROQ, {
     method: 'POST',
     headers: { Authorization: `Bearer ${clave}`, 'Content-Type': 'application/json' },
@@ -44,13 +48,8 @@ export async function analizarFoto(
         json_schema: { name: 'prenda', strict: true, schema: ESQUEMA },
       },
       messages: [
-        {
-          role: 'user',
-          content: [
-            { type: 'text', text: INSTRUCCIONES },
-            { type: 'image_url', image_url: { url: `data:${foto.type};base64,${base64}` } },
-          ],
-        },
+        { role: 'system', content: INSTRUCCIONES },
+        { role: 'user', content: JSON.stringify(prenda) },
       ],
     }),
   })

@@ -1,74 +1,58 @@
 import { describe, expect, test } from 'vitest'
-import {
-  completarPrenda,
-  estaPendiente,
-  TIPOS,
-  validarAlta,
-  validarAnalisis,
-  ZONAS,
-  type Analisis,
-} from './prenda.ts'
+import { estaPendiente, TIPOS, validarAlta, validarAnalisis, ZONAS, type Analisis } from './prenda.ts'
 
 const analisis: Analisis = {
   tipo: 'camisa',
-  color: 'blanco',
-  colorSecundario: 'azul',
   temporadas: ['primavera', 'verano'],
   estilos: ['casual', 'elegante'],
 }
+const CON_MODELO = { marca: "Levi's", modelo: '501', talla: '42', color: 'azul' }
+const SIN_MODELO = { tipo: 'camiseta', talla: 'M', color: 'negro' }
+
+const errores = (datos: Parameters<typeof validarAlta>[0]) => {
+  const r = validarAlta(datos)
+  return r.ok ? {} : r.errores
+}
 
 describe('alta de una prenda', () => {
-  test('acepta foto y talla', () => {
-    expect(validarAlta({ foto: 'camisa.jpg', talla: ' M ' })).toEqual({
+  test('acepta marca, modelo, talla y color, sin espacios de sobra', () => {
+    expect(validarAlta({ ...CON_MODELO, modelo: ' 501 ' })).toEqual({ ok: true, valor: CON_MODELO })
+  })
+
+  test('acepta tipo, talla y color, con detalle opcional', () => {
+    expect(validarAlta({ ...SIN_MODELO, detalle: ' ' })).toEqual({ ok: true, valor: SIN_MODELO })
+    expect(validarAlta({ ...SIN_MODELO, detalle: 'ancha' })).toEqual({
       ok: true,
-      valor: { foto: 'camisa.jpg', talla: 'M' },
+      valor: { ...SIN_MODELO, detalle: 'ancha' },
     })
   })
 
-  test('acepta modelo, talla y color sin foto', () => {
-    expect(validarAlta({ modelo: "Levi's 501", talla: '42', color: 'azul' })).toEqual({
-      ok: true,
-      valor: { modelo: "Levi's 501", talla: '42', color: 'azul' },
+  test('dice todo lo que falta', () => {
+    expect(errores({ marca: ' ', modelo: '', talla: '', color: '' })).toEqual({
+      marca: 'Falta la marca',
+      modelo: 'Falta el modelo',
+      talla: 'Falta la talla',
+      color: 'Falta el color',
+    })
+    expect(errores({ tipo: '', talla: 'M', color: 'negro' })).toEqual({
+      tipo: 'Falta el tipo de prenda',
     })
   })
 
-  test('rechaza un alta sin talla', () => {
-    expect(validarAlta({ foto: 'camisa.jpg', talla: '  ' })).toEqual({
-      ok: false,
-      errores: { talla: 'Falta la talla' },
-    })
-  })
-
-  test('sin foto, indica si falta el modelo o el color', () => {
-    expect(validarAlta({ talla: '42', color: 'azul' })).toEqual({
-      ok: false,
-      errores: { modelo: 'Sin foto hace falta el modelo' },
-    })
-    expect(validarAlta({ talla: '42', modelo: "Levi's 501" })).toEqual({
-      ok: false,
-      errores: { color: 'Sin foto hace falta el color' },
-    })
-  })
-
-  test('rechaza un color fuera de la paleta', () => {
-    expect(validarAlta({ foto: 'camisa.jpg', talla: 'M', color: 'fosforito' })).toEqual({
-      ok: false,
-      errores: { color: 'El color no está en la lista' },
-    })
+  test('rechaza un color o un tipo fuera de la lista', () => {
+    expect(Object.keys(errores({ ...CON_MODELO, color: 'fosforito' }))).toEqual(['color'])
+    expect(Object.keys(errores({ ...SIN_MODELO, tipo: 'toString' }))).toEqual(['tipo'])
   })
 })
 
 describe('análisis del LLM', () => {
-  test('acepta un análisis válido, con o sin color secundario', () => {
-    expect(validarAnalisis(analisis)).toEqual({ ok: true, valor: analisis })
-    expect(validarAnalisis({ ...analisis, colorSecundario: null }).ok).toBe(true)
+  test('acepta un análisis válido y descarta lo que sobra', () => {
+    expect(validarAnalisis({ ...analisis, color: 'rojo' })).toEqual({ ok: true, valor: analisis })
   })
 
   test.each([
     ['tipo', 'pantalón raro'],
     ['tipo', 'toString'],
-    ['color', 'fosforito'],
-    ['colorSecundario', 'fosforito'],
     ['temporadas', ['verano', 'monzón']],
     ['temporadas', []],
     ['estilos', ['gótico']],
@@ -85,18 +69,11 @@ describe('análisis del LLM', () => {
 })
 
 describe('prenda', () => {
-  test('está pendiente hasta que se analiza', () => {
-    const alta = { foto: 'camisa.jpg', talla: 'M' }
+  test('está pendiente hasta que se completa, aunque ya tenga tipo', () => {
+    const alta = { talla: 'M', color: 'negro', tipo: 'camisa' } as const
 
     expect(estaPendiente(alta)).toBe(true)
-    expect(completarPrenda(alta, analisis)).toEqual({ ...alta, ...analisis })
-    expect(estaPendiente(completarPrenda(alta, analisis))).toBe(false)
-  })
-
-  test('conserva el color que indicó el usuario', () => {
-    const alta = { modelo: 'Oxford', talla: 'M', color: 'celeste' } as const
-
-    expect(completarPrenda(alta, analisis).color).toBe('celeste')
+    expect(estaPendiente({ ...alta, ...analisis })).toBe(false)
   })
 
   test('cada tipo pertenece a una zona conocida', () => {
