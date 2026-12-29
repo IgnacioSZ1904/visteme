@@ -6,14 +6,19 @@ const armario = vi.hoisted(() => ({
   cargarPrendas: vi.fn(),
   guardarPrenda: vi.fn(),
   buscarFotos: vi.fn(),
+  descargarFoto: vi.fn(),
   archivarPrenda: vi.fn(),
   borrarPrenda: vi.fn(),
   analizarPrenda: vi.fn(),
   corregirPrenda: vi.fn(),
 }))
 vi.mock('./prendas.ts', () => armario)
+const recortar = vi.hoisted(() => vi.fn())
+vi.mock('./recortar.ts', () => ({ recortar }))
 
 const FOTO = 'https://tienda.es/1.jpg'
+const ORIGINAL = new Blob(['original'])
+const RECORTADA = new Blob(['recortada'])
 const ALTA = { marca: 'Alvaro Moreno', modelo: 'Oxford', talla: 'M', color: 'blanco' }
 const PENDIENTE = { id: 'p1', archivada: false, ...ALTA, fotoUrl: FOTO }
 const COMPLETA = { ...PENDIENTE, tipo: 'camisa', temporadas: ['verano'], estilos: ['elegante'] }
@@ -31,8 +36,17 @@ beforeEach(() => {
   armario.guardarPrenda.mockResolvedValue('p1')
   armario.buscarFotos.mockResolvedValue({ datos: { fotos: [FOTO, 'https://tienda.es/2.jpg'] } })
   armario.analizarPrenda.mockResolvedValue(undefined)
+  armario.descargarFoto.mockResolvedValue({ datos: ORIGINAL })
+  recortar.mockResolvedValue(RECORTADA)
+  URL.createObjectURL = (blob) => (blob === RECORTADA ? 'blob:recortada' : 'blob:original')
 })
 afterEach(cleanup)
+
+async function elegirFoto(numero = 1, uso = 'Usar sin fondo') {
+  fireEvent.click(await screen.findByRole('button', { name: `Elegir la foto ${numero}` }))
+  await waitFor(() => expect(boton(uso)).toBeEnabled())
+  pulsar(uso)
+}
 
 async function anadir() {
   render(<Armario />)
@@ -63,11 +77,12 @@ test('si falta algo no busca ni guarda, y dice qué falta', async () => {
 test('con marca y modelo: elijo la foto, la IA completa y puedo corregir', async () => {
   await buscar()
   armario.cargarPrendas.mockResolvedValue([COMPLETA])
-  pulsar('Elegir la foto 1')
+  await elegirFoto()
 
   expect(await screen.findByText('¿Está bien?')).toBeInTheDocument()
   expect(armario.guardarPrenda).toHaveBeenCalledWith(
-    expect.objectContaining({ ...ALTA, fotoUrl: FOTO }),
+    expect.objectContaining(ALTA),
+    expect.objectContaining({ fotoUrl: FOTO, imagen: RECORTADA }),
   )
   expect(screen.getByLabelText('Tipo')).toHaveValue('camisa')
 
@@ -75,13 +90,11 @@ test('con marca y modelo: elijo la foto, la IA completa y puedo corregir', async
   fireEvent.click(screen.getByLabelText('primavera'))
   pulsar('Guardar')
   await waitFor(() =>
-    expect(armario.corregirPrenda).toHaveBeenCalledWith('p1', {
-      ...ALTA,
-      tipo: 'polo',
-      temporadas: ['primavera', 'verano'],
-      estilos: ['elegante'],
-      fotoUrl: FOTO,
-    }),
+    expect(armario.corregirPrenda).toHaveBeenCalledWith(
+      COMPLETA,
+      { ...ALTA, tipo: 'polo', temporadas: ['primavera', 'verano'], estilos: ['elegante'] },
+      undefined,
+    ),
   )
   expect(await screen.findByRole('button', { name: 'Añadir prenda' })).toBeInTheDocument()
 })
@@ -94,16 +107,13 @@ test('sin modelo: busca la foto por la descripción y la guardo', async () => {
   escribir('Talla', 'M')
   escribir('Color', 'negro')
   pulsar('Buscar fotos')
-  fireEvent.click(await screen.findByRole('button', { name: 'Elegir la foto 1' }))
+  await elegirFoto()
 
   await waitFor(() =>
-    expect(armario.guardarPrenda).toHaveBeenCalledWith({
-      tipo: 'camiseta',
-      detalle: 'de hombre, ancha',
-      talla: 'M',
-      color: 'negro',
-      fotoUrl: FOTO,
-    }),
+    expect(armario.guardarPrenda).toHaveBeenCalledWith(
+      { tipo: 'camiseta', detalle: 'de hombre, ancha', talla: 'M', color: 'negro' },
+      expect.objectContaining({ fotoUrl: FOTO }),
+    ),
   )
   expect(armario.buscarFotos).toHaveBeenCalledWith('camiseta de hombre, ancha negro')
 })
@@ -114,7 +124,7 @@ test('si el buscador falla, lo dice y se puede guardar sin foto', async () => {
   expect(screen.getByRole('alert')).toHaveTextContent('Se han agotado las búsquedas.')
   pulsar('Guardar sin foto')
   await waitFor(() => expect(armario.guardarPrenda).toHaveBeenCalled())
-  expect(armario.guardarPrenda.mock.calls[0][0].fotoUrl).toBeUndefined()
+  expect(armario.guardarPrenda.mock.calls[0][1]).toBeUndefined()
 })
 
 test('no ofrece fotos que no se pueden ver ni iconos', async () => {
@@ -177,8 +187,9 @@ test('edito cualquier dato de una prenda', async () => {
   pulsar('Guardar')
   await waitFor(() =>
     expect(armario.corregirPrenda).toHaveBeenCalledWith(
-      'p1',
+      COMPLETA,
       expect.objectContaining({ talla: 'L', modelo: 'Oxford Solid', tipo: 'camisa' }),
+      undefined,
     ),
   )
 })
@@ -187,15 +198,16 @@ test('cambio la foto sin perder lo que estaba escribiendo', async () => {
   await abrir(COMPLETA)
   escribir('Modelo', 'Oxford Solid')
   pulsar('Cambiar foto')
-  fireEvent.click(await screen.findByRole('button', { name: 'Elegir la foto 2' }))
+  await elegirFoto(2)
   expect(armario.buscarFotos).toHaveBeenCalledWith('Alvaro Moreno Oxford Solid blanco')
   expect(armario.corregirPrenda).not.toHaveBeenCalled()
 
   pulsar('Guardar')
   await waitFor(() =>
     expect(armario.corregirPrenda).toHaveBeenCalledWith(
-      'p1',
-      expect.objectContaining({ modelo: 'Oxford Solid', fotoUrl: 'https://tienda.es/2.jpg' }),
+      COMPLETA,
+      expect.objectContaining({ modelo: 'Oxford Solid' }),
+      expect.objectContaining({ fotoUrl: 'https://tienda.es/2.jpg', imagen: RECORTADA }),
     ),
   )
 })
@@ -230,7 +242,7 @@ test('borrar pide confirmación', async () => {
   pulsar('Borrar')
   pulsar('Sí, borrar')
   expect(await screen.findByText('Tu armario está vacío.')).toBeInTheDocument()
-  expect(armario.borrarPrenda).toHaveBeenCalledWith('p1')
+  expect(armario.borrarPrenda).toHaveBeenCalledWith(COMPLETA)
 })
 
 test('si no se puede borrar, lo dice y la prenda sigue', async () => {
@@ -245,7 +257,7 @@ test('si no se puede borrar, lo dice y la prenda sigue', async () => {
 test('no deja quitar todas las temporadas', async () => {
   await buscar()
   armario.cargarPrendas.mockResolvedValue([COMPLETA])
-  pulsar('Elegir la foto 1')
+  await elegirFoto()
   await screen.findByText('¿Está bien?')
   fireEvent.click(screen.getByLabelText('verano'))
   pulsar('Guardar')
@@ -258,7 +270,7 @@ test('si la IA falla, la prenda queda pendiente y se puede reintentar', async ()
   await buscar()
   armario.cargarPrendas.mockResolvedValue([PENDIENTE])
   armario.analizarPrenda.mockResolvedValue('Se ha llegado al límite de la IA.')
-  pulsar('Elegir la foto 1')
+  await elegirFoto()
   expect(await screen.findByRole('alert')).toHaveTextContent('Se ha llegado al límite')
 
   armario.analizarPrenda.mockResolvedValue(undefined)
@@ -271,7 +283,63 @@ test('si la IA falla, la prenda queda pendiente y se puede reintentar', async ()
 test('si no se puede guardar, avisa y deja reintentar', async () => {
   await buscar()
   armario.guardarPrenda.mockRejectedValue(new Error('red'))
-  pulsar('Elegir la foto 1')
+  await elegirFoto()
   expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido guardar.')
-  expect(boton('Elegir la foto 1')).toBeEnabled()
+  expect(boton('Usar sin fondo')).toBeEnabled()
+})
+
+test('puedo dejarla con fondo o elegir otra foto sin buscar otra vez', async () => {
+  await buscar()
+  pulsar('Elegir la foto 1')
+  await screen.findByRole('img', { name: 'Prenda sin fondo' })
+  pulsar('Elegir otra foto')
+  await elegirFoto(2, 'Usar con fondo')
+  await waitFor(() => expect(armario.guardarPrenda).toHaveBeenCalled())
+  expect(armario.buscarFotos).toHaveBeenCalledTimes(1)
+})
+
+test('si el recorte falla, se guarda la foto con fondo', async () => {
+  recortar.mockRejectedValue(new Error('memoria'))
+  await buscar()
+  pulsar('Elegir la foto 1')
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido quitar el fondo')
+  expect(screen.queryByRole('button', { name: 'Usar sin fondo' })).not.toBeInTheDocument()
+  pulsar('Usar con fondo')
+  await waitFor(() => expect(armario.guardarPrenda).toHaveBeenCalled())
+  expect(armario.guardarPrenda.mock.calls[0][1].imagen).toBe(ORIGINAL)
+})
+
+test('si la tienda no deja descargarla, se guarda solo el enlace', async () => {
+  armario.descargarFoto.mockResolvedValue({ error: 'La tienda no deja descargar esta foto.' })
+  await buscar()
+  pulsar('Elegir la foto 1')
+  expect(await screen.findByRole('alert')).toHaveTextContent('La tienda no deja')
+  pulsar('Usar con fondo')
+  await waitFor(() => expect(armario.guardarPrenda).toHaveBeenCalled())
+  expect(armario.guardarPrenda.mock.calls[0][1]).toEqual({ fotoUrl: FOTO })
+})
+
+test('quito el fondo a una prenda de antes sin buscar', async () => {
+  await abrir(COMPLETA)
+  pulsar('Quitar fondo')
+  fireEvent.click(await screen.findByRole('button', { name: 'Usar sin fondo' }))
+  expect(screen.getByRole('img', { name: 'camisa' })).toHaveAttribute('src', 'blob:recortada')
+  pulsar('Guardar')
+  await waitFor(() =>
+    expect(armario.corregirPrenda).toHaveBeenCalledWith(
+      COMPLETA,
+      expect.anything(),
+      expect.objectContaining({ fotoUrl: FOTO, imagen: RECORTADA }),
+    ),
+  )
+  expect(armario.buscarFotos).not.toHaveBeenCalled()
+})
+
+test('enseña la imagen guardada y, si no carga, la de la tienda', async () => {
+  armario.cargarPrendas.mockResolvedValue([{ ...COMPLETA, imagen: 'ana/1.webp', vista: 'https://guardada/1' }])
+  render(<Armario />)
+  const imagen = await screen.findByRole('img', { name: 'camisa' })
+  expect(imagen).toHaveAttribute('src', 'https://guardada/1')
+  fireEvent.error(imagen)
+  expect(screen.getByRole('img', { name: 'camisa' })).toHaveAttribute('src', FOTO)
 })

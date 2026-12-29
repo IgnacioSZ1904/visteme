@@ -1,13 +1,17 @@
 import { useState } from 'react'
-import type { Prenda } from './prenda.ts'
+import type { PrendaGuardada } from './prendas.ts'
 
-type Props = { prenda: Prenda; className: string }
+type Props = {
+  prenda: Pick<PrendaGuardada, 'vista' | 'fotoUrl' | 'tipo' | 'modelo'>
+  className: string
+}
 
-// La foto de internet o, si no hay o ya no se puede ver, un hueco que lo dice.
+// La imagen guardada, la de la tienda o, si no se puede ver ninguna, un hueco que lo dice.
 export default function ImagenPrenda({ prenda, className }: Props) {
-  const [rota, setRota] = useState<string>()
+  const [rotas, setRotas] = useState<string[]>([])
+  const foto = [prenda.vista, prenda.fotoUrl].find((f) => f && !rotas.includes(f))
 
-  if (!prenda.fotoUrl || rota === prenda.fotoUrl) {
+  if (!foto) {
     return (
       <div
         className={`flex items-center justify-center bg-stone-100 text-sm text-stone-500 ${className}`}
@@ -18,11 +22,11 @@ export default function ImagenPrenda({ prenda, className }: Props) {
   }
   return (
     <img
-      src={prenda.fotoUrl}
+      src={foto}
       alt={prenda.tipo ?? prenda.modelo ?? 'Prenda'}
       referrerPolicy="no-referrer"
       loading="lazy"
-      onError={() => setRota(prenda.fotoUrl)}
+      onError={() => setRotas([...rotas, foto])}
       className={`bg-white object-contain ${className}`}
     />
   )

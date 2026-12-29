@@ -4,7 +4,14 @@ import ElegirFoto from './ElegirFoto.tsx'
 import { BOTON, CAMPO, ENLACE, ERROR } from './estilos.ts'
 import ImagenPrenda from './ImagenPrenda.tsx'
 import { COLORES, ESTILOS, estaPendiente, type Prenda, TEMPORADAS, validarFicha } from './prenda.ts'
-import { archivarPrenda, borrarPrenda, corregirPrenda, type PrendaGuardada } from './prendas.ts'
+import {
+  archivarPrenda,
+  borrarPrenda,
+  corregirPrenda,
+  type FotoElegida,
+  type PrendaGuardada,
+} from './prendas.ts'
+import QuitarFondo from './QuitarFondo.tsx'
 import SelectorTipo from './SelectorTipo.tsx'
 
 type Props = {
@@ -32,8 +39,9 @@ function leer(formulario: HTMLFormElement) {
 
 export default function RevisarPrenda({ prenda, recienAnadida, alTerminar, alVolver }: Props) {
   const formulario = useRef<HTMLFormElement>(null)
-  const [foto, setFoto] = useState(prenda.fotoUrl)
+  const [foto, setFoto] = useState<FotoElegida>() // Solo si se cambia.
   const [aBuscar, setABuscar] = useState<Prenda>() // Lo escrito, mientras se elige otra foto.
+  const [quitandoFondo, setQuitandoFondo] = useState(false)
   const [confirmando, setConfirmando] = useState(false)
   const [errores, setErrores] = useState<Record<string, string>>({})
   const [ocupado, setOcupado] = useState(false)
@@ -59,7 +67,7 @@ export default function RevisarPrenda({ prenda, recienAnadida, alTerminar, alVol
       return
     }
     await hacer(
-      () => corregirPrenda(prenda.id, { ...ficha.valor, fotoUrl: foto }),
+      () => corregirPrenda(prenda, ficha.valor, foto),
       'No se ha podido guardar. Inténtalo de nuevo.',
     )
   }
@@ -78,15 +86,37 @@ export default function RevisarPrenda({ prenda, recienAnadida, alTerminar, alVol
           alSeguirSinFoto={() => setABuscar(undefined)}
         />
       )}
+      {quitandoFondo && prenda.fotoUrl && (
+        <QuitarFondo
+          fotoUrl={prenda.fotoUrl}
+          otra="Volver sin cambiarla"
+          ocupado={false}
+          alElegir={(elegida) => {
+            setFoto(elegida)
+            setQuitandoFondo(false)
+          }}
+          alVolver={() => setQuitandoFondo(false)}
+        />
+      )}
       {/* Se esconde en vez de quitarse, para no perder lo escrito. */}
       <form
         ref={formulario}
         onSubmit={guardar}
         noValidate
-        className={aBuscar ? 'hidden' : 'flex w-full max-w-sm flex-col gap-4 text-left'}
+        className={aBuscar || quitandoFondo ? 'hidden' : 'flex w-full max-w-sm flex-col gap-4 text-left'}
       >
         <h2 className="text-xl font-semibold">{recienAnadida ? '¿Está bien?' : 'Editar prenda'}</h2>
-        <ImagenPrenda prenda={{ ...prenda, fotoUrl: foto }} className="h-64 w-full rounded-xl" />
+        <ImagenPrenda prenda={{ ...prenda, ...foto }} className="h-64 w-full rounded-xl" />
+        {!foto && !prenda.imagen && prenda.fotoUrl && (
+          <button
+            type="button"
+            onClick={() => setQuitandoFondo(true)}
+            disabled={ocupado}
+            className={ENLACE}
+          >
+            Quitar fondo
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setABuscar(leer(formulario.current!) as Prenda)}
@@ -181,7 +211,7 @@ export default function RevisarPrenda({ prenda, recienAnadida, alTerminar, alVol
                   type="button"
                   onClick={() =>
                     hacer(
-                      () => borrarPrenda(prenda.id),
+                      () => borrarPrenda(prenda),
                       'No se ha podido borrar. Inténtalo de nuevo.',
                     )
                   }

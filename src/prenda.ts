@@ -63,7 +63,6 @@ export type Alta = {
   modelo?: string
   tipo?: Tipo
   detalle?: string
-  fotoUrl?: string
 }
 
 // Lo que propone el LLM a partir del texto.
@@ -73,7 +72,7 @@ export type Analisis = {
   estilos: Estilo[]
 }
 
-export type Prenda = Alta & Partial<Analisis> & { colorSecundario?: Color }
+export type Prenda = Alta & Partial<Analisis> & { colorSecundario?: Color; fotoUrl?: string }
 
 export type Resultado<T> =
   | { ok: true; valor: T }

@@ -105,11 +105,23 @@ test('nadie puede guardar una prenda a nombre de otro', async () => {
   )
 })
 
-test('ya no se pueden ver ni subir fotos propias', async () => {
-  expect((await como(ANA, 'select * from storage.objects')).rows).toHaveLength(0)
+test('cada uno ve, sube y borra solo sus imágenes', async () => {
+  expect((await como(ANA, 'select * from storage.objects')).rows).toHaveLength(1)
+  expect((await como(LUIS, 'select * from storage.objects')).rows).toHaveLength(0)
+  expect((await como(null, 'select * from storage.objects')).rows).toHaveLength(0)
+  expect((await como(LUIS, 'delete from storage.objects')).affectedRows).toBe(0)
   await expect(
-    como(ANA, `insert into storage.objects values ('fotos', '${ANA}/2.jpg')`),
+    como(LUIS, `insert into storage.objects values ('fotos', '${ANA}/2.webp')`),
   ).rejects.toThrow('row-level security')
+
+  await como(ANA, `insert into storage.objects values ('fotos', '${ANA}/2.webp')`)
+  expect((await como(ANA, 'delete from storage.objects')).affectedRows).toBe(2)
+})
+
+test('el almacén es privado', async () => {
+  expect((await db.query('select id, public from storage.buckets')).rows).toEqual([
+    { id: 'fotos', public: false },
+  ])
 })
 
 test('acepta una prenda sin modelo si tiene tipo', async () => {
@@ -122,6 +134,7 @@ test.each([
   ['sin color', "insert into prendas (talla, tipo) values ('M', 'polo')"],
   ['sin modelo ni tipo', "insert into prendas (talla, color) values ('M', 'azul')"],
   ['con una foto sin https', "update prendas set foto_url = 'javascript:alert(1)'"],
+  ['con la imagen de otro', `update prendas set imagen = '${LUIS}/1.webp'`],
   ['con un modelo larguísimo', "update prendas set modelo = repeat('x', 81)"],
 ])('rechaza una prenda %s', async (_caso, sql) => {
   await expect(como(ANA, sql)).rejects.toThrow('violates')
