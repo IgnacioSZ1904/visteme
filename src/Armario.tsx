@@ -3,7 +3,6 @@ import BarraFiltros from './BarraFiltros.tsx'
 import { BOTON, ENLACE, ERROR } from './estilos.ts'
 import { filtrar, SIN_FILTROS } from './filtros.ts'
 import ImagenPrenda from './ImagenPrenda.tsx'
-import MisTallas from './MisTallas.tsx'
 import NuevaPrenda from './NuevaPrenda.tsx'
 import { estaPendiente } from './prenda.ts'
 import { analizarPrenda, cargarPrendas, type PrendaGuardada } from './prendas.ts'
@@ -12,7 +11,6 @@ import RevisarPrenda from './RevisarPrenda.tsx'
 type Vista =
   | { nombre: 'lista' }
   | { nombre: 'nueva' }
-  | { nombre: 'tallas' }
   | { nombre: 'prenda'; id: string; recienAnadida: boolean }
 
 export default function Armario() {
@@ -77,10 +75,6 @@ export default function Armario() {
         }}
       />
     )
-  }
-
-  if (vista.nombre === 'tallas') {
-    return <MisTallas alTerminar={() => setVista({ nombre: 'lista' })} />
   }
 
   const abierta = vista.nombre === 'prenda' && prendas?.find((p) => p.id === vista.id)
@@ -169,15 +163,6 @@ export default function Armario() {
           </li>
         ))}
       </ul>
-      {!archivadas && (
-        <button
-          type="button"
-          onClick={() => salirDeLista({ nombre: 'tallas' })}
-          className={ENLACE}
-        >
-          Mis tallas
-        </button>
-      )}
       {(archivadas || cuantasArchivadas > 0) && (
         <button
           type="button"

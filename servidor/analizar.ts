@@ -1,8 +1,8 @@
-import { createClient } from '@supabase/supabase-js'
 import { type Tipo, validarAnalisis } from '../src/prenda.js'
 import { quitarIncoherencias } from './coherencia.js'
-import { error, identificar, SIN_SESION_GUARDADA, variable } from './comun.js'
+import { error, identificar, variable } from './comun.js'
 import { clasificarPrenda, type Descripcion, LimiteAgotado, MODELO } from './groq.js'
+import { apuntarTokens } from './uso.js'
 
 // Completa tipo, temporadas y estilos de una prenda ya guardada, a partir de su texto.
 export async function analizar(request: Request): Promise<Response> {
@@ -32,16 +32,7 @@ export async function analizar(request: Request): Promise<Response> {
     return error(502, 'La IA no ha podido completar la prenda. Prueba más tarde.')
   }
 
-  // Los tokens se han gastado aunque la respuesta no valga.
-  const servidor = createClient(
-    variable('VITE_SUPABASE_URL'),
-    variable('SUPABASE_SECRET_KEY'),
-    SIN_SESION_GUARDADA,
-  )
-  const uso = await servidor
-    .from('uso_llm')
-    .insert({ user_id: persona.id, modelo: MODELO, tokens: clasificacion.tokens })
-  if (uso.error) console.error('No se han podido apuntar los tokens', uso.error)
+  await apuntarTokens(persona.id, MODELO, clasificacion.tokens)
 
   const resultado = validarAnalisis(clasificacion.respuesta)
   if (!resultado.ok) {

@@ -1,15 +1,14 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import Campo from './Campo.tsx'
-import { BOTON, CAMPO, ENLACE, ERROR } from './estilos.ts'
+import { BOTON, CAMPO, ERROR } from './estilos.ts'
 import { AJUSTES, type Perfil, validarPerfil } from './perfil.ts'
 import { cargarPerfil, guardarPerfil } from './perfiles.ts'
 
-type Props = { alTerminar: () => void }
-
-export default function MisTallas({ alTerminar }: Props) {
+export default function MisTallas() {
   const [perfil, setPerfil] = useState<Perfil>()
   const [errores, setErrores] = useState<Record<string, string>>({})
   const [ocupado, setOcupado] = useState(false)
+  const [guardado, setGuardado] = useState(false)
 
   useEffect(() => {
     cargarPerfil().then(setPerfil, (error) => {
@@ -20,6 +19,7 @@ export default function MisTallas({ alTerminar }: Props) {
 
   async function guardar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
+    setGuardado(false)
     const datos = new FormData(evento.currentTarget)
     const texto = (nombre: string) => String(datos.get(nombre) ?? '')
     const resultado = validarPerfil({
@@ -37,12 +37,12 @@ export default function MisTallas({ alTerminar }: Props) {
     setOcupado(true)
     try {
       await guardarPerfil(resultado.valor)
-      alTerminar()
+      setGuardado(true)
     } catch (error) {
       console.error(error)
       setErrores({ general: 'No se ha podido guardar. Inténtalo de nuevo.' })
-      setOcupado(false)
     }
+    setOcupado(false)
   }
 
   return (
@@ -111,9 +111,11 @@ export default function MisTallas({ alTerminar }: Props) {
           {ocupado ? 'Guardando…' : 'Guardar'}
         </button>
       )}
-      <button type="button" onClick={alTerminar} disabled={ocupado} className={ENLACE}>
-        Volver sin guardar
-      </button>
+      {guardado && (
+        <p role="status" className="text-center text-stone-600">
+          Guardado
+        </p>
+      )}
     </form>
   )
 }

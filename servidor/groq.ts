@@ -1,4 +1,5 @@
-import { ESTILOS, TEMPORADAS, TIPOS } from '../src/prenda.js'
+import { PROPUESTAS } from '../src/outfit.js'
+import { ESTILOS, TEMPORADAS, type Tipo, TIPOS } from '../src/prenda.js'
 
 // Todo lo que depende del proveedor del LLM está en este archivo.
 const URL_GROQ = 'https://api.groq.com/openai/v1/chat/completions'
@@ -38,32 +39,144 @@ export type Descripcion = {
   detalle: string | null
 }
 
-export class LimiteAgotado extends Error {}
+export function clasificarPrenda(prenda: Descripcion, clave: string): Promise<Respuesta> {
+  return preguntar(clave, {
+    model: MODELO,
+    temperature: 0,
+    reasoning_effort: 'none',
+    response_format: formato('prenda', ESQUEMA),
+    messages: [
+      { role: 'system', content: INSTRUCCIONES },
+      { role: 'user', content: JSON.stringify(prenda) },
+    ],
+  })
+}
 
-export async function clasificarPrenda(
-  prenda: Descripcion,
+export const MODELO_OUTFITS = 'openai/gpt-oss-120b'
+
+const ESQUEMA_OUTFITS = {
+  type: 'object',
+  properties: {
+    outfits: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          prendas: { type: 'array', items: { type: 'integer' } },
+          motivo: { type: 'string' },
+        },
+        required: ['prendas', 'motivo'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['outfits'],
+  additionalProperties: false,
+}
+
+const INSTRUCCIONES_OUTFITS = `Eres estilista. Con la ropa de una persona que vive en España, propones qué ponerse hoy.
+Recibes la fecha, su plan, sus gustos y sus prendas, una por línea:
+número | tipo | color | marca, modelo o descripción | temporadas | estilos | cómo le queda, de 1 a 5, y por qué
+Propón ${PROPUESTAS} outfits distintos siempre que la ropa lo permita. Si no, menos.
+Cada outfit lleva:
+- una prenda de arriba (camiseta, camisa, polo, jersey, sudadera) y una de abajo (vaquero, pantalón, pantalón corto, chándal, falda); o bien un vestido o un mono, sin nada más de arriba ni de abajo;
+- un calzado (zapatillas, zapatos, botas, sandalias), si tiene alguno;
+- un abrigo, chaqueta o americana como mucho, si la fecha o el plan lo piden;
+- accesorios solo si aportan algo.
+Para elegir:
+- Que abrigue lo que toca en la fecha. En invierno, nada de sandalias ni pantalón corto, salvo para hacer deporte.
+- Que encaje con el plan. Si no hay plan, para el día a día.
+- Que los colores combinen: como mucho uno o dos llamativos, y el resto neutros.
+- No mezcles ropa de deporte con ropa elegante.
+- Ten en cuenta cómo le queda cada prenda y por qué. Decide tú si una mal valorada merece la pena.
+- Ten en cuenta su altura y si le gusta la ropa ajustada, normal o ancha.
+En prendas, pon solo números de la lista. En motivo, explica en una o dos frases cortas por qué funciona, hablándole de tú, sin números de prenda ni mencionar su altura.`
+
+export type PrendaElegible = {
+  tipo: Tipo
+  color: string
+  color_secundario: string | null
+  marca: string | null
+  modelo: string | null
+  detalle: string | null
+  temporadas: string[]
+  estilos: string[]
+  valoracion: number | null
+  nota: string | null
+}
+
+type Gustos = { plan?: string; altura?: number | null; ajuste?: string | null }
+
+function enUnaLinea(p: PrendaElegible, i: number): string {
+  const juntar = (partes: unknown[], union: string) => partes.filter(Boolean).join(union)
+  return [
+    i + 1,
+    p.tipo,
+    juntar([p.color, p.color_secundario], ' y '),
+    juntar([p.marca, p.modelo, p.detalle], ' '),
+    p.temporadas.length === TEMPORADAS.length ? 'todas' : p.temporadas.join(', '),
+    p.estilos.join(', '),
+    p.valoracion ? juntar([p.valoracion, p.nota], ': ') : 'sin valorar',
+  ].join(' | ')
+}
+
+export function proponerOutfits(
+  prendas: PrendaElegible[],
+  { plan, altura, ajuste }: Gustos,
   clave: string,
-): Promise<{ respuesta: unknown; tokens: number }> {
+): Promise<Respuesta> {
+  const fecha = new Date().toLocaleDateString('es-ES', {
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'Europe/Madrid',
+  })
+  const datos = [
+    `Fecha: ${fecha}`,
+    `Plan: ${plan ?? 'ninguno en especial'}`,
+    altura && `Altura: ${altura} cm`,
+    ajuste && `Le gusta la ropa: ${ajuste}`,
+    'Prendas:',
+    ...prendas.map(enUnaLinea),
+  ]
+  return preguntar(clave, {
+    model: MODELO_OUTFITS,
+    temperature: 0.8, // Para que no salga siempre lo mismo.
+    reasoning_effort: 'low',
+    include_reasoning: false,
+    max_completion_tokens: 3000,
+    response_format: formato('outfits', ESQUEMA_OUTFITS),
+    messages: [
+      { role: 'system', content: INSTRUCCIONES_OUTFITS },
+      { role: 'user', content: datos.filter(Boolean).join('\n') },
+    ],
+  })
+}
+
+type Respuesta = { respuesta: unknown; tokens: number }
+
+export class LimiteAgotado extends Error {
+  espera: number // Segundos hasta poder volver a pedir.
+
+  constructor(espera: number) {
+    super()
+    this.espera = espera
+  }
+}
+
+const formato = (name: string, schema: object) => ({
+  type: 'json_schema',
+  json_schema: { name, strict: true, schema },
+})
+
+async function preguntar(clave: string, peticion: object): Promise<Respuesta> {
   const r = await fetch(URL_GROQ, {
     method: 'POST',
     headers: { Authorization: `Bearer ${clave}`, 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(30_000),
-    body: JSON.stringify({
-      model: MODELO,
-      temperature: 0,
-      reasoning_effort: 'none',
-      response_format: {
-        type: 'json_schema',
-        json_schema: { name: 'prenda', strict: true, schema: ESQUEMA },
-      },
-      messages: [
-        { role: 'system', content: INSTRUCCIONES },
-        { role: 'user', content: JSON.stringify(prenda) },
-      ],
-    }),
+    body: JSON.stringify(peticion),
   })
 
-  if (r.status === 429) throw new LimiteAgotado()
+  if (r.status === 429) throw new LimiteAgotado(Number(r.headers.get('retry-after') ?? Infinity))
   if (!r.ok) throw new Error(`Groq ha respondido ${r.status}: ${await r.text()}`)
 
   const datos = (await r.json()) as {

@@ -1,12 +1,18 @@
 import type { Session } from '@supabase/supabase-js'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import Armario from './Armario.tsx'
+import { ENLACE } from './estilos.ts'
 import Login from './Login.tsx'
+import MisTallas from './MisTallas.tsx'
+import Outfits from './Outfits.tsx'
 import { supabase } from './supabase.ts'
+
+const SECCIONES = ['Outfits', 'Armario', 'Mis tallas'] as const
 
 export default function App() {
   // undefined: todavía no se sabe si hay sesión.
   const [sesion, setSesion] = useState<Session | null>()
+  const [seccion, setSeccion] = useState<(typeof SECCIONES)[number]>('Outfits')
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((_evento, sesion) => setSesion(sesion))
@@ -14,20 +20,45 @@ export default function App() {
   }, [])
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-stone-50 p-6 text-center text-stone-900">
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-stone-50 p-6 pb-28 text-center text-stone-900">
       <h1 className="text-3xl font-semibold">Visteme</h1>
       {sesion === null && <Login />}
       {sesion && (
-        <>
-          <Armario key={sesion.user.id} />
-          <button
-            type="button"
-            onClick={() => supabase.auth.signOut({ scope: 'local' })}
-            className="mt-4 px-4 py-2 text-stone-600 underline"
-          >
-            Salir
-          </button>
-        </>
+        <Fragment key={sesion.user.id}>
+          {seccion === 'Outfits' && <Outfits usuario={sesion.user.id} />}
+          {/* Se esconde en vez de quitarse, para no perder lo que se esté añadiendo. */}
+          <div className={seccion === 'Armario' ? 'contents' : 'hidden'}>
+            <Armario />
+          </div>
+          {seccion === 'Mis tallas' && (
+            <>
+              <MisTallas />
+              <button
+                type="button"
+                onClick={() => supabase.auth.signOut({ scope: 'local' })}
+                className={ENLACE}
+              >
+                Salir
+              </button>
+            </>
+          )}
+          <nav className="fixed inset-x-0 bottom-0 flex border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)]">
+            {SECCIONES.map((nombre) => (
+              <button
+                key={nombre}
+                type="button"
+                aria-current={nombre === seccion ? 'page' : undefined}
+                onClick={() => {
+                  setSeccion(nombre)
+                  window.scrollTo(0, 0)
+                }}
+                className={`flex-1 py-4 ${nombre === seccion ? 'font-semibold' : 'text-stone-500'}`}
+              >
+                {nombre}
+              </button>
+            ))}
+          </nav>
+        </Fragment>
       )}
     </main>
   )

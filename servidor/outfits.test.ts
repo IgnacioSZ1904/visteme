@@ -1,0 +1,174 @@
+// @vitest-environment node
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { outfits } from './outfits.ts'
+
+const { createClient } = vi.hoisted(() => ({ createClient: vi.fn() }))
+vi.mock('@supabase/supabase-js', () => ({ createClient }))
+
+const prenda = (id: string, tipo: string, mas = {}) => ({
+  id,
+  tipo,
+  color: 'azul',
+  color_secundario: null,
+  marca: null,
+  modelo: null,
+  detalle: 'lisa',
+  temporadas: ['verano'],
+  estilos: ['casual'],
+  valoracion: null,
+  nota: null,
+  ...mas,
+})
+const ARMARIO = [
+  prenda('c1', 'camisa', { valoracion: 2, nota: 'larga de mangas' }),
+  prenda('c2', 'polo'),
+  prenda('v', 'vaquero'),
+  prenda('z', 'zapatillas'),
+]
+
+let armario: object[]
+const getUser = vi.fn()
+const insert = vi.fn()
+const groq = vi.fn()
+const filtros: unknown[][] = []
+
+const usuario = {
+  auth: { getUser },
+  from: (tabla: string) => ({
+    select: () =>
+      tabla === 'perfiles'
+        ? { maybeSingle: async () => ({ data: { altura: 178, ajuste: 'ancha' }, error: null }) }
+        : {
+            eq: (...a: unknown[]) => {
+              filtros.push(a)
+              return {
+                not: (...b: unknown[]) => {
+                  filtros.push(b)
+                  return { overrideTypes: async () => ({ data: armario, error: null }) }
+                },
+              }
+            },
+          },
+  }),
+}
+
+const responder = (...propuestos: number[][]) =>
+  groq.mockImplementation(async () =>
+    Response.json({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({
+              outfits: propuestos.map((prendas) => ({ prendas, motivo: ' Pega. ' })),
+            }),
+          },
+        },
+      ],
+      usage: { total_tokens: 1500 },
+    }),
+  )
+
+const pedir = (cuerpo: object = {}) =>
+  outfits(new Request('https://visteme.test', { method: 'POST', body: JSON.stringify(cuerpo) }))
+const enviado = () => JSON.parse(groq.mock.calls[0][1].body)
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  filtros.length = 0
+  for (const v of ['VITE_SUPABASE_URL', 'VITE_SUPABASE_CLAVE_PUBLICABLE', 'GROQ_API_KEY']) {
+    vi.stubEnv(v, 'x')
+  }
+  vi.stubEnv('SUPABASE_SECRET_KEY', 'secreta')
+  vi.stubGlobal('fetch', groq)
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  createClient.mockImplementation((_url, clave) =>
+    clave === 'secreta' ? { from: () => ({ insert }) } : usuario,
+  )
+  armario = ARMARIO
+  getUser.mockResolvedValue({
+    data: { user: { id: 'ana', email: 'ana@correo.es', user_metadata: { name: 'Ana' } } },
+    error: null,
+  })
+  insert.mockResolvedValue({ error: null })
+  responder([1, 3, 4], [2, 3, 4])
+})
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
+})
+
+test('devuelve los conjuntos con las prendas de la persona y apunta los tokens', async () => {
+  const r = await pedir({ plan: 'casual' })
+  expect(await r.json()).toEqual({
+    outfits: [
+      { prendas: ['c1', 'v', 'z'], motivo: 'Pega.' },
+      { prendas: ['c2', 'v', 'z'], motivo: 'Pega.' },
+    ],
+  })
+  expect(insert).toHaveBeenCalledWith({
+    user_id: 'ana',
+    modelo: 'openai/gpt-oss-120b',
+    tokens: 1500,
+  })
+  expect(filtros).toEqual([
+    ['archivada', false],
+    ['temporadas', 'is', null],
+  ])
+})
+
+test('el LLM recibe el plan, los gustos y cómo queda cada prenda, sin nombre ni correo', async () => {
+  await pedir({ plan: 'fiesta' })
+  const texto = enviado().messages.at(-1).content
+  expect(texto).toContain('Plan: fiesta')
+  expect(texto).toContain('Altura: 178 cm')
+  expect(texto).toContain('Le gusta la ropa: ancha')
+  expect(texto).toContain('1 | camisa | azul | lisa | verano | casual | 2: larga de mangas')
+  expect(texto).toContain('2 | polo | azul | lisa | verano | casual | sin valorar')
+  expect(groq.mock.calls[0][1].body).not.toMatch(/ana@correo|"Ana"/)
+})
+
+test('descarta los conjuntos inventados, incompletos o repetidos', async () => {
+  responder([9, 3, 4], [0, 3, 4], [1, 2, 3, 4], [1, 3], [1, 3, 4], [4, 3, 1])
+  const { outfits } = await (await pedir()).json()
+  expect(outfits).toEqual([{ prendas: ['c1', 'v', 'z'], motivo: 'Pega.' }])
+})
+
+test('si ninguno vale, lo dice y apunta los tokens', async () => {
+  responder([1, 2])
+  expect((await pedir()).status).toBe(502)
+  expect(insert).toHaveBeenCalled()
+})
+
+test('de un armario enorme envía 80 prendas, con todas las zonas', async () => {
+  armario = [...Array.from({ length: 200 }, (_, i) => prenda(`c${i}`, 'camisa')), ...ARMARIO.slice(2)]
+  await pedir()
+  const lineas = enviado().messages.at(-1).content.split('Prendas:\n')[1].split('\n')
+  expect(lineas).toHaveLength(80)
+  expect(lineas.join()).toMatch(/vaquero.*/)
+  expect(lineas.join()).toMatch(/zapatillas/)
+})
+
+test('si falta ropa, dice qué falta sin llamar al LLM', async () => {
+  armario = [ARMARIO[0]]
+  const r = await pedir()
+  expect(r.status).toBe(422)
+  expect((await r.json()).error).toMatch(/algo de abajo/)
+  expect(groq).not.toHaveBeenCalled()
+})
+
+test('sin sesión o con un plan raro no llama al LLM', async () => {
+  expect((await pedir({ plan: 'boda' })).status).toBe(400)
+  getUser.mockResolvedValue({ data: { user: null }, error: new Error('no') })
+  expect((await pedir()).status).toBe(401)
+  expect(groq).not.toHaveBeenCalled()
+})
+
+test.each([
+  ['por minuto', { 'retry-after': '30' }, /Espera/],
+  ['del día', { 'retry-after': '3600' }, /agotado la IA gratuita de hoy/],
+])('distingue el límite %s', async (_caso, headers, mensaje) => {
+  groq.mockResolvedValue(new Response('', { status: 429, headers }))
+  const r = await pedir()
+  expect(r.status).toBe(429)
+  expect((await r.json()).error).toMatch(mensaje)
+})

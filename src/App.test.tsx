@@ -10,6 +10,8 @@ const auth = vi.hoisted(() => ({
 }))
 vi.mock('./supabase.ts', () => ({ supabase: { auth } }))
 vi.mock('./Armario.tsx', () => ({ default: () => 'Aquí va el armario' }))
+vi.mock('./Outfits.tsx', () => ({ default: () => 'Aquí van los outfits' }))
+vi.mock('./MisTallas.tsx', () => ({ default: () => 'Aquí van las tallas' }))
 
 function conSesion(sesion: object | null) {
   auth.onAuthStateChange.mockImplementation((avisar) => {
@@ -44,13 +46,23 @@ test('el botón de entrar abre Google', () => {
   })
 })
 
-test('con sesión muestra el armario y se puede salir', () => {
+test('con sesión empieza en los outfits, cambia de sección y se puede salir', () => {
+  window.scrollTo = vi.fn()
   conSesion({ user: { id: '1' } })
   render(<App />)
+  const ir = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 
-  expect(screen.getByText('Aquí va el armario')).toBeInTheDocument()
+  expect(screen.getByText('Aquí van los outfits')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Entrar con Google' })).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Salir' }))
+  expect(screen.getByText('Aquí va el armario')).toHaveClass('hidden')
+
+  ir('Armario')
+  expect(screen.getByText('Aquí va el armario')).not.toHaveClass('hidden')
+  expect(screen.queryByText('Aquí van los outfits')).not.toBeInTheDocument()
+
+  ir('Mis tallas')
+  expect(screen.getByText(/Aquí van las tallas/)).toBeInTheDocument()
+  ir('Salir')
   expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
 })
 
