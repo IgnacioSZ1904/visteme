@@ -1,21 +1,36 @@
-import { useEffect, useState } from 'react'
-import { analizarPrenda, cambiarFoto, cargarPrendas, type PrendaGuardada } from './prendas.ts'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import BarraFiltros from './BarraFiltros.tsx'
 import { BOTON, ENLACE, ERROR } from './estilos.ts'
-import ElegirFoto from './ElegirFoto.tsx'
+import { filtrar, SIN_FILTROS } from './filtros.ts'
 import ImagenPrenda from './ImagenPrenda.tsx'
 import NuevaPrenda from './NuevaPrenda.tsx'
 import { estaPendiente } from './prenda.ts'
+import { analizarPrenda, cargarPrendas, type PrendaGuardada } from './prendas.ts'
 import RevisarPrenda from './RevisarPrenda.tsx'
 
-type Vista = { nombre: 'lista' } | { nombre: 'nueva' } | { nombre: 'revisar' | 'foto'; id: string }
+type Vista =
+  | { nombre: 'lista' }
+  | { nombre: 'nueva' }
+  | { nombre: 'prenda'; id: string; recienAnadida: boolean }
 
 export default function Armario() {
   const [prendas, setPrendas] = useState<PrendaGuardada[]>()
   const [vista, setVista] = useState<Vista>({ nombre: 'lista' })
+  const [archivadas, setArchivadas] = useState(false)
+  const [filtros, setFiltros] = useState(SIN_FILTROS)
   const [analizando, setAnalizando] = useState<string>()
-  const [rotas, setRotas] = useState<string[]>([]) // Prendas cuya foto ya no se puede ver.
-  const [cambiando, setCambiando] = useState(false)
   const [error, setError] = useState('')
+  const alturaLista = useRef(0)
+
+  // Cada pantalla empieza arriba, y la lista vuelve a donde estaba.
+  useLayoutEffect(() => {
+    window.scrollTo(0, vista.nombre === 'lista' ? alturaLista.current : 0)
+  }, [vista.nombre])
+
+  function salirDeLista(nueva: Vista) {
+    alturaLista.current = window.scrollY
+    setVista(nueva)
+  }
 
   function avisarDeCarga(e: unknown) {
     console.error(e)
@@ -44,22 +59,9 @@ export default function Armario() {
     setAnalizando(undefined)
     if (fallo) setError(fallo)
     // Si mientras tanto se ha abierto otra pantalla, no se interrumpe.
-    else if (cargado) setVista((v) => (v.nombre === 'lista' ? { nombre: 'revisar', id } : v))
-  }
-
-  async function ponerFoto(id: string, foto: string) {
-    setError('')
-    setCambiando(true)
-    try {
-      await cambiarFoto(id, foto)
-      setRotas((antes) => antes.filter((r) => r !== id))
-      await cargar()
-    } catch (e) {
-      console.error(e)
-      setError('No se ha podido cambiar la foto.')
+    else if (cargado) {
+      setVista((v) => (v.nombre === 'lista' ? { nombre: 'prenda', id, recienAnadida: true } : v))
     }
-    setCambiando(false)
-    setVista({ nombre: 'lista' })
   }
 
   if (vista.nombre === 'nueva') {
@@ -75,23 +77,16 @@ export default function Armario() {
     )
   }
 
-  const abierta = vista.nombre !== 'lista' && prendas?.find((p) => p.id === vista.id)
-  if (abierta && vista.nombre === 'foto') {
-    return (
-      <ElegirFoto
-        prenda={abierta}
-        sinFoto="Volver sin cambiarla"
-        ocupado={cambiando}
-        alElegir={(foto) => ponerFoto(abierta.id, foto)}
-        alSeguirSinFoto={() => setVista({ nombre: 'lista' })}
-      />
-    )
-  }
+  const abierta = vista.nombre === 'prenda' && prendas?.find((p) => p.id === vista.id)
   if (abierta) {
     return (
       <RevisarPrenda
+        key={abierta.id}
         prenda={abierta}
+        recienAnadida={vista.recienAnadida}
+        alVolver={() => setVista({ nombre: 'lista' })}
         alTerminar={async () => {
+          setError('')
           await cargar()
           setVista({ nombre: 'lista' })
         }}
@@ -99,76 +94,87 @@ export default function Armario() {
     )
   }
 
+  const deEstaLista = prendas?.filter((p) => p.archivada === archivadas)
+  const visibles = deEstaLista && filtrar(deEstaLista, filtros)
+  const cuantasArchivadas = prendas?.filter((p) => p.archivada).length ?? 0
+
   return (
     <div className="flex w-full max-w-sm flex-col gap-4">
-      <button
-        type="button"
-        onClick={() => setVista({ nombre: 'nueva' })}
-        disabled={analizando !== undefined}
-        className={BOTON}
-      >
-        Añadir prenda
-      </button>
+      {archivadas ? (
+        <h2 className="text-left text-xl font-semibold">Archivadas</h2>
+      ) : (
+        <button
+          type="button"
+          onClick={() => salirDeLista({ nombre: 'nueva' })}
+          disabled={analizando !== undefined}
+          className={BOTON}
+        >
+          Añadir prenda
+        </button>
+      )}
       {error && (
         <p role="alert" className={ERROR}>
           {error}
         </p>
       )}
       {!prendas && !error && <p className="text-stone-600">Cargando…</p>}
-      {prendas?.length === 0 && <p className="text-stone-600">Tu armario está vacío.</p>}
-      <ul className="flex flex-col gap-3 text-left">
-        {prendas?.map((prenda) => (
-          <li key={prenda.id} className="flex gap-4 rounded-xl bg-white p-3 shadow-sm">
-            <ImagenPrenda
-              prenda={prenda}
-              className="size-24 shrink-0 rounded-lg"
-              alFallar={() => setRotas((antes) => [...antes, prenda.id])}
-            />
-            <div className="min-w-0">
-              <p className="font-medium first-letter:uppercase">
-                {[prenda.tipo ?? prenda.modelo, prenda.color].filter(Boolean).join(' · ')}
-              </p>
-              {prenda.marca && (
-                <p className="text-sm text-stone-600">
-                  {prenda.marca} {prenda.modelo}
-                </p>
-              )}
-              {prenda.detalle && <p className="text-sm text-stone-600">{prenda.detalle}</p>}
-              <p className="text-sm text-stone-600">Talla {prenda.talla}</p>
-              {prenda.temporadas && (
-                <p className="text-sm text-stone-600">{prenda.temporadas.join(', ')}</p>
-              )}
-              {prenda.estilos && (
-                <p className="text-sm text-stone-600">{prenda.estilos.join(', ')}</p>
-              )}
-              {analizando === prenda.id ? (
-                <p className="text-sm text-stone-600">Completando los datos…</p>
-              ) : (
-                estaPendiente(prenda) && (
-                  <button
-                    type="button"
-                    onClick={() => analizar(prenda.id)}
-                    disabled={analizando !== undefined}
-                    className={`-ml-4 text-sm ${ENLACE}`}
-                  >
-                    Completar los datos
-                  </button>
-                )
-              )}
-              {(!prenda.fotoUrl || rotas.includes(prenda.id)) && (
+      {deEstaLista?.length === 0 && (
+        <p className="text-stone-600">
+          {archivadas ? 'No tienes prendas archivadas.' : 'Tu armario está vacío.'}
+        </p>
+      )}
+      {deEstaLista && deEstaLista.length > 0 && (
+        <BarraFiltros filtros={filtros} alCambiar={setFiltros} />
+      )}
+      {deEstaLista && deEstaLista.length > 0 && visibles?.length === 0 && (
+        <p className="text-stone-600">Ninguna prenda coincide.</p>
+      )}
+      <ul className="grid grid-cols-2 gap-3 text-left">
+        {visibles?.map((prenda) => (
+          <li key={prenda.id} className="min-w-0 rounded-xl bg-white p-2 shadow-sm">
+            <button
+              type="button"
+              onClick={() => salirDeLista({ nombre: 'prenda', id: prenda.id, recienAnadida: false })}
+              className="block w-full text-left"
+            >
+              <ImagenPrenda prenda={prenda} className="aspect-[3/4] w-full rounded-lg" />
+              <span className="mt-2 block font-medium first-letter:uppercase">
+                {prenda.tipo ?? prenda.modelo}
+              </span>
+              <span className="block truncate text-sm text-stone-600">
+                {prenda.marca ? `${prenda.marca} ${prenda.modelo}` : prenda.detalle}
+              </span>
+              <span className="block text-sm text-stone-600">Talla {prenda.talla}</span>
+            </button>
+            {analizando === prenda.id ? (
+              <p className="py-2 text-sm text-stone-600">Completando los datos…</p>
+            ) : (
+              estaPendiente(prenda) && (
                 <button
                   type="button"
-                  onClick={() => setVista({ nombre: 'foto', id: prenda.id })}
+                  onClick={() => analizar(prenda.id)}
                   disabled={analizando !== undefined}
-                  className={`-ml-4 text-sm ${ENLACE}`}
+                  className="py-2 text-left text-sm text-stone-600 underline"
                 >
-                  Buscar foto
+                  Completar los datos
                 </button>
-              )}
-            </div>
+              )
+            )}
           </li>
         ))}
       </ul>
+      {(archivadas || cuantasArchivadas > 0) && (
+        <button
+          type="button"
+          onClick={() => {
+            setArchivadas(!archivadas)
+            setFiltros(SIN_FILTROS)
+          }}
+          className={ENLACE}
+        >
+          {archivadas ? 'Volver al armario' : `Ver archivadas (${cuantasArchivadas})`}
+        </button>
+      )}
     </div>
   )
 }

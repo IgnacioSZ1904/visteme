@@ -121,6 +121,43 @@ export function validarAlta(datos: {
   return { ok: true, valor: { talla, color, marca, modelo, tipo, detalle } as Alta }
 }
 
+// Todos los datos de una prenda ya guardada, tal como salen del formulario.
+export type Ficha = Omit<Prenda, 'fotoUrl'>
+
+// Una prenda pendiente se puede corregir sin rellenar a mano lo que completa el LLM.
+export function validarFicha(
+  datos: { [campo in 'talla' | 'color' | 'marca' | 'modelo' | 'tipo' | 'detalle']: string } & {
+    colorSecundario: string
+    temporadas: unknown[]
+    estilos: unknown[]
+  },
+  pendiente: boolean,
+): Resultado<Ficha> {
+  const { talla, color, marca, modelo, tipo, detalle, temporadas, estilos } = datos
+  const conModelo = Boolean(marca.trim() || modelo.trim())
+  const alta = validarAlta(
+    conModelo ? { talla, color, marca, modelo } : { talla, color, tipo, detalle },
+  )
+  const sigueSinCompletar = pendiente && temporadas.length === 0 && estilos.length === 0
+  const analisis = sigueSinCompletar
+    ? { ok: true as const, valor: { tipo: esTipo(tipo) ? tipo : undefined } }
+    : validarAnalisis({ tipo, temporadas, estilos })
+
+  if (!alta.ok || !analisis.ok) {
+    const errores = { ...(alta.ok ? {} : alta.errores), ...(analisis.ok ? {} : analisis.errores) }
+    return { ok: false, errores }
+  }
+  return {
+    ok: true,
+    valor: {
+      ...alta.valor,
+      ...analisis.valor,
+      detalle: detalle.trim() || undefined,
+      colorSecundario: esColor(datos.colorSecundario) ? datos.colorSecundario : undefined,
+    },
+  }
+}
+
 export function validarAnalisis(datos: unknown): Resultado<Analisis> {
   const { tipo, temporadas, estilos } = (datos ?? {}) as Record<string, unknown>
   const errores: Record<string, string> = {}

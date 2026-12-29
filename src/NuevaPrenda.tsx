@@ -1,4 +1,5 @@
-import { type FormEvent, type ReactNode, useState } from 'react'
+import { type FormEvent, useState } from 'react'
+import Campo from './Campo.tsx'
 import ElegirFoto from './ElegirFoto.tsx'
 import { BOTON, CAMPO, ENLACE, ERROR } from './estilos.ts'
 import { type Alta, COLORES, validarAlta } from './prenda.ts'
@@ -126,17 +127,5 @@ export default function NuevaPrenda({ alGuardar, alCancelar }: Props) {
         Cancelar
       </button>
     </form>
-  )
-}
-
-function Campo({ titulo, error, children }: { titulo: string; error?: string; children: ReactNode }) {
-  return (
-    <div>
-      <label className="block">
-        {titulo}
-        {children}
-      </label>
-      {error && <p className={ERROR}>{error}</p>}
-    </div>
   )
 }

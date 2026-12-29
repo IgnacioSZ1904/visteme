@@ -83,6 +83,12 @@ test('otro usuario no la ve, ni la cambia, ni la borra', async () => {
   expect((await como(ANA, 'select * from prendas')).rows).toHaveLength(1)
 })
 
+test('su dueño la archiva y otro no', async () => {
+  expect((await como(LUIS, 'update prendas set archivada = true')).affectedRows).toBe(0)
+  expect((await como(ANA, 'select archivada from prendas')).rows).toEqual([{ archivada: false }])
+  expect((await como(ANA, 'update prendas set archivada = true')).affectedRows).toBe(1)
+})
+
 test('sin sesión no se ve ninguna prenda', async () => {
   await expect(como(null, 'select * from prendas')).rejects.toThrow('permission denied')
 })

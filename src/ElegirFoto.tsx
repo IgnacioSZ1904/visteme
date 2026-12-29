@@ -18,6 +18,11 @@ export default function ElegirFoto({ prenda, sinFoto, ocupado, alElegir, alSegui
   const [fotos, setFotos] = useState<string[]>()
   const [error, setError] = useState('')
 
+  // Con llaves: en algunos navegadores scrollTo devuelve una promesa y React la tomaría por limpieza.
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [])
+
   useEffect(() => {
     let vigente = true
     buscarFotos(consulta).then((r) => {

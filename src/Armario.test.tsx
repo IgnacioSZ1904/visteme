@@ -6,7 +6,8 @@ const armario = vi.hoisted(() => ({
   cargarPrendas: vi.fn(),
   guardarPrenda: vi.fn(),
   buscarFotos: vi.fn(),
-  cambiarFoto: vi.fn(),
+  archivarPrenda: vi.fn(),
+  borrarPrenda: vi.fn(),
   analizarPrenda: vi.fn(),
   corregirPrenda: vi.fn(),
 }))
@@ -14,7 +15,7 @@ vi.mock('./prendas.ts', () => armario)
 
 const FOTO = 'https://tienda.es/1.jpg'
 const ALTA = { marca: 'Alvaro Moreno', modelo: 'Oxford', talla: 'M', color: 'blanco' }
-const PENDIENTE = { id: 'p1', ...ALTA, fotoUrl: FOTO }
+const PENDIENTE = { id: 'p1', archivada: false, ...ALTA, fotoUrl: FOTO }
 const COMPLETA = { ...PENDIENTE, tipo: 'camisa', temporadas: ['verano'], estilos: ['elegante'] }
 
 const boton = (name: string) => screen.getByRole('button', { name })
@@ -24,6 +25,7 @@ const escribir = (campo: string, value: string) =>
 
 beforeEach(() => {
   vi.resetAllMocks()
+  window.scrollTo = vi.fn(() => Promise.resolve()) as never // Como en los Chrome recientes.
   vi.spyOn(console, 'error').mockImplementation(() => {})
   armario.cargarPrendas.mockResolvedValue([])
   armario.guardarPrenda.mockResolvedValue('p1')
@@ -74,11 +76,11 @@ test('con marca y modelo: elijo la foto, la IA completa y puedo corregir', async
   pulsar('Guardar')
   await waitFor(() =>
     expect(armario.corregirPrenda).toHaveBeenCalledWith('p1', {
+      ...ALTA,
       tipo: 'polo',
-      color: 'blanco',
-      colorSecundario: undefined,
       temporadas: ['primavera', 'verano'],
       estilos: ['elegante'],
+      fotoUrl: FOTO,
     }),
   )
   expect(await screen.findByRole('button', { name: 'Añadir prenda' })).toBeInTheDocument()
@@ -130,20 +132,114 @@ test('se pueden cambiar los datos sin volver a escribirlos', async () => {
   expect(screen.getByLabelText('Modelo')).toHaveValue('Oxford')
 })
 
-test('si la foto deja de verse, se dice y se puede buscar otra', async () => {
+const VAQUERO = {
+  ...COMPLETA,
+  id: 'p2',
+  marca: "Levi's",
+  modelo: '501',
+  color: 'azul',
+  tipo: 'vaquero',
+}
+
+async function abrir(...prendas: object[]) {
+  armario.cargarPrendas.mockResolvedValue(prendas)
+  render(<Armario />)
+  fireEvent.click(await screen.findByRole('button', { name: /^camisa/ }))
+}
+
+test('filtra por zona y por texto, y quita los filtros de una vez', async () => {
+  armario.cargarPrendas.mockResolvedValue([COMPLETA, VAQUERO])
+  render(<Armario />)
+  await screen.findByText("Levi's 501")
+
+  pulsar('abajo')
+  expect(screen.queryByText('Alvaro Moreno Oxford')).not.toBeInTheDocument()
+  escribir('Buscar en el armario', 'oxford')
+  expect(screen.getByText('Ninguna prenda coincide.')).toBeInTheDocument()
+  pulsar('Quitar filtros')
+  expect(screen.getAllByRole('listitem')).toHaveLength(2)
+
+  pulsar('Filtros')
+  escribir('Color', 'azul')
+  expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  expect(boton('Filtros (1)')).toBeInTheDocument()
+})
+
+test('edito cualquier dato de una prenda', async () => {
+  await abrir(COMPLETA)
+  escribir('Talla', '')
+  pulsar('Guardar')
+  expect(screen.getByText('Falta la talla')).toBeInTheDocument()
+  expect(armario.corregirPrenda).not.toHaveBeenCalled()
+
+  escribir('Talla', 'L')
+  escribir('Modelo', 'Oxford Solid')
+  pulsar('Guardar')
+  await waitFor(() =>
+    expect(armario.corregirPrenda).toHaveBeenCalledWith(
+      'p1',
+      expect.objectContaining({ talla: 'L', modelo: 'Oxford Solid', tipo: 'camisa' }),
+    ),
+  )
+})
+
+test('cambio la foto sin perder lo que estaba escribiendo', async () => {
+  await abrir(COMPLETA)
+  escribir('Modelo', 'Oxford Solid')
+  pulsar('Cambiar foto')
+  fireEvent.click(await screen.findByRole('button', { name: 'Elegir la foto 2' }))
+  expect(armario.buscarFotos).toHaveBeenCalledWith('Alvaro Moreno Oxford Solid blanco')
+  expect(armario.corregirPrenda).not.toHaveBeenCalled()
+
+  pulsar('Guardar')
+  await waitFor(() =>
+    expect(armario.corregirPrenda).toHaveBeenCalledWith(
+      'p1',
+      expect.objectContaining({ modelo: 'Oxford Solid', fotoUrl: 'https://tienda.es/2.jpg' }),
+    ),
+  )
+})
+
+test('si la foto deja de verse, lo dice', async () => {
   armario.cargarPrendas.mockResolvedValue([COMPLETA])
   render(<Armario />)
-  const foto = await screen.findByRole('img', { name: 'camisa' })
-  expect(screen.queryByRole('button', { name: 'Buscar foto' })).not.toBeInTheDocument()
-  fireEvent.error(foto)
+  fireEvent.error(await screen.findByRole('img', { name: 'camisa' }))
   expect(screen.getByText('Sin foto')).toBeInTheDocument()
+})
 
-  pulsar('Buscar foto')
-  fireEvent.click(await screen.findByRole('button', { name: 'Elegir la foto 2' }))
-  await waitFor(() =>
-    expect(armario.cambiarFoto).toHaveBeenCalledWith('p1', 'https://tienda.es/2.jpg'),
-  )
-  expect(await screen.findByRole('button', { name: 'Añadir prenda' })).toBeInTheDocument()
+test('archivo una prenda, sale del armario y la recupero', async () => {
+  await abrir(COMPLETA, VAQUERO)
+  armario.cargarPrendas.mockResolvedValue([{ ...COMPLETA, archivada: true }, VAQUERO])
+  pulsar('Archivar')
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver archivadas (1)' }))
+  expect(armario.archivarPrenda).toHaveBeenCalledWith('p1', true)
+  expect(screen.queryByText("Levi's 501")).not.toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: /^camisa/ }))
+  pulsar('Recuperar')
+  await waitFor(() => expect(armario.archivarPrenda).toHaveBeenCalledWith('p1', false))
+})
+
+test('borrar pide confirmación', async () => {
+  await abrir(COMPLETA)
+  pulsar('Borrar')
+  pulsar('No')
+  expect(armario.borrarPrenda).not.toHaveBeenCalled()
+
+  armario.cargarPrendas.mockResolvedValue([])
+  pulsar('Borrar')
+  pulsar('Sí, borrar')
+  expect(await screen.findByText('Tu armario está vacío.')).toBeInTheDocument()
+  expect(armario.borrarPrenda).toHaveBeenCalledWith('p1')
+})
+
+test('si no se puede borrar, lo dice y la prenda sigue', async () => {
+  await abrir(COMPLETA)
+  armario.borrarPrenda.mockRejectedValue(new Error('red'))
+  pulsar('Borrar')
+  pulsar('Sí, borrar')
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido borrar.')
+  expect(boton('Guardar')).toBeEnabled()
 })
 
 test('no deja quitar todas las temporadas', async () => {

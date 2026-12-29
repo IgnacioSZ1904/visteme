@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import type { Prenda } from './prenda.ts'
 
-type Props = { prenda: Prenda; className: string; alFallar?: () => void }
+type Props = { prenda: Prenda; className: string }
 
 // La foto de internet o, si no hay o ya no se puede ver, un hueco que lo dice.
-export default function ImagenPrenda({ prenda, className, alFallar }: Props) {
+export default function ImagenPrenda({ prenda, className }: Props) {
   const [rota, setRota] = useState<string>()
 
   if (!prenda.fotoUrl || rota === prenda.fotoUrl) {
@@ -21,10 +21,8 @@ export default function ImagenPrenda({ prenda, className, alFallar }: Props) {
       src={prenda.fotoUrl}
       alt={prenda.tipo ?? prenda.modelo ?? 'Prenda'}
       referrerPolicy="no-referrer"
-      onError={() => {
-        setRota(prenda.fotoUrl)
-        alFallar?.()
-      }}
+      loading="lazy"
+      onError={() => setRota(prenda.fotoUrl)}
       className={`bg-white object-contain ${className}`}
     />
   )

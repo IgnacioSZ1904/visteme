@@ -1,10 +1,11 @@
-import type { Alta, Analisis, Color, Prenda } from './prenda.ts'
+import type { Alta, Color, Ficha, Prenda } from './prenda.ts'
 import { supabase } from './supabase.ts'
 
-export type PrendaGuardada = Prenda & { id: string }
+export type PrendaGuardada = Prenda & { id: string; archivada: boolean }
 
 type Fila = {
   id: string
+  archivada: boolean
   talla: string
   color: Color
   marca: string | null
@@ -21,7 +22,7 @@ export async function cargarPrendas(): Promise<PrendaGuardada[]> {
   const { data, error } = await supabase
     .from('prendas')
     .select(
-      'id, talla, color, marca, modelo, detalle, foto_url, tipo, color_secundario, temporadas, estilos',
+      'id, archivada, talla, color, marca, modelo, detalle, foto_url, tipo, color_secundario, temporadas, estilos',
     )
     .order('creada', { ascending: false })
     .overrideTypes<Fila[], { merge: false }>()
@@ -29,6 +30,7 @@ export async function cargarPrendas(): Promise<PrendaGuardada[]> {
 
   return data.map((fila) => ({
     id: fila.id,
+    archivada: fila.archivada,
     talla: fila.talla,
     color: fila.color,
     marca: fila.marca ?? undefined,
@@ -49,8 +51,13 @@ export async function guardarPrenda({ fotoUrl, ...alta }: Alta): Promise<string>
   return id
 }
 
-export async function cambiarFoto(id: string, fotoUrl: string): Promise<void> {
-  const { error } = await supabase.from('prendas').update({ foto_url: fotoUrl }).eq('id', id)
+export async function archivarPrenda(id: string, archivada: boolean): Promise<void> {
+  const { error } = await supabase.from('prendas').update({ archivada }).eq('id', id)
+  if (error) throw error
+}
+
+export async function borrarPrenda(id: string): Promise<void> {
+  const { error } = await supabase.from('prendas').delete().eq('id', id)
   if (error) throw error
 }
 
@@ -91,13 +98,25 @@ export async function analizarPrenda(id: string): Promise<string | undefined> {
   return (await llamar('/api/analizar', { id }, general)).error
 }
 
-export type Correccion = Analisis & { color: Color; colorSecundario?: Color }
-
-export async function corregirPrenda(id: string, correccion: Correccion): Promise<void> {
-  const { colorSecundario, ...datos } = correccion
+export async function corregirPrenda(
+  id: string,
+  ficha: Ficha & { fotoUrl?: string },
+): Promise<void> {
+  // Lo que se deja vacío se guarda como null: con undefined no cambiaría.
   const { error } = await supabase
     .from('prendas')
-    .update({ ...datos, color_secundario: colorSecundario ?? null })
+    .update({
+      talla: ficha.talla,
+      color: ficha.color,
+      marca: ficha.marca ?? null,
+      modelo: ficha.modelo ?? null,
+      detalle: ficha.detalle ?? null,
+      foto_url: ficha.fotoUrl ?? null,
+      tipo: ficha.tipo ?? null,
+      color_secundario: ficha.colorSecundario ?? null,
+      temporadas: ficha.temporadas ?? null,
+      estilos: ficha.estilos ?? null,
+    })
     .eq('id', id)
   if (error) throw error
 }

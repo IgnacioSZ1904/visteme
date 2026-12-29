@@ -5,6 +5,7 @@ import {
   TIPOS,
   validarAlta,
   validarAnalisis,
+  validarFicha,
   ZONAS,
   type Analisis,
 } from './prenda.ts'
@@ -70,6 +71,43 @@ describe('análisis del LLM', () => {
 
   test.each([null, 'hola', 3, []])('rechaza una respuesta que no es un objeto: %j', (datos) => {
     expect(validarAnalisis(datos).ok).toBe(false)
+  })
+})
+
+describe('ficha de una prenda guardada', () => {
+  const FICHA = {
+    ...CON_MODELO,
+    ...analisis,
+    detalle: '',
+    colorSecundario: '',
+  }
+  const VACIA = { ...FICHA, tipo: '', temporadas: [], estilos: [] }
+  const fallos = (datos: Parameters<typeof validarFicha>[0], pendiente = false) => {
+    const r = validarFicha(datos, pendiente)
+    return r.ok ? [] : Object.keys(r.errores)
+  }
+
+  test('acepta todos los datos', () => {
+    expect(
+      validarFicha({ ...FICHA, detalle: ' rotos ', colorSecundario: 'blanco' }, false),
+    ).toEqual({
+      ok: true,
+      valor: { ...CON_MODELO, ...analisis, detalle: 'rotos', colorSecundario: 'blanco' },
+    })
+  })
+
+  test('no deja vaciar lo obligatorio', () => {
+    expect(fallos({ ...FICHA, talla: ' ' })).toEqual(['talla'])
+    expect(fallos({ ...FICHA, marca: '' })).toEqual(['marca'])
+    expect(fallos({ ...FICHA, marca: '', modelo: '' })).toEqual(['detalle'])
+    expect(fallos(VACIA)).toEqual(['tipo', 'temporadas', 'estilos'])
+  })
+
+  test('una pendiente se puede corregir y sigue pendiente', () => {
+    const r = validarFicha({ ...VACIA, talla: '44' }, true)
+    expect(r.ok && r.valor.talla).toBe('44')
+    expect(r.ok && estaPendiente(r.valor)).toBe(true)
+    expect(fallos({ ...VACIA, temporadas: ['verano'] }, true)).toEqual(['tipo', 'estilos'])
   })
 })
 

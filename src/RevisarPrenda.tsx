@@ -1,90 +1,218 @@
-import { type FormEvent, useState } from 'react'
-import { corregirPrenda, type PrendaGuardada } from './prendas.ts'
-import { BOTON, CAMPO, ERROR } from './estilos.ts'
+import { type FormEvent, useRef, useState } from 'react'
+import Campo from './Campo.tsx'
+import ElegirFoto from './ElegirFoto.tsx'
+import { BOTON, CAMPO, ENLACE, ERROR } from './estilos.ts'
 import ImagenPrenda from './ImagenPrenda.tsx'
-import { type Color, COLORES, ESTILOS, TEMPORADAS, validarAnalisis } from './prenda.ts'
+import { COLORES, ESTILOS, estaPendiente, type Prenda, TEMPORADAS, validarFicha } from './prenda.ts'
+import { archivarPrenda, borrarPrenda, corregirPrenda, type PrendaGuardada } from './prendas.ts'
 import SelectorTipo from './SelectorTipo.tsx'
 
-type Props = { prenda: PrendaGuardada; alTerminar: () => void }
+type Props = {
+  prenda: PrendaGuardada
+  recienAnadida: boolean
+  alTerminar: () => void
+  alVolver: () => void
+}
 
-export default function RevisarPrenda({ prenda, alTerminar }: Props) {
+function leer(formulario: HTMLFormElement) {
+  const datos = new FormData(formulario)
+  const texto = (nombre: string) => String(datos.get(nombre) ?? '')
+  return {
+    marca: texto('marca'),
+    modelo: texto('modelo'),
+    detalle: texto('detalle'),
+    talla: texto('talla'),
+    tipo: texto('tipo'),
+    color: texto('color'),
+    colorSecundario: texto('colorSecundario'),
+    temporadas: datos.getAll('temporadas'),
+    estilos: datos.getAll('estilos'),
+  }
+}
+
+export default function RevisarPrenda({ prenda, recienAnadida, alTerminar, alVolver }: Props) {
+  const formulario = useRef<HTMLFormElement>(null)
+  const [foto, setFoto] = useState(prenda.fotoUrl)
+  const [aBuscar, setABuscar] = useState<Prenda>() // Lo escrito, mientras se elige otra foto.
+  const [confirmando, setConfirmando] = useState(false)
   const [errores, setErrores] = useState<Record<string, string>>({})
-  const [guardando, setGuardando] = useState(false)
+  const [ocupado, setOcupado] = useState(false)
 
-  async function guardar(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault()
-    const datos = new FormData(evento.currentTarget)
-    const analisis = validarAnalisis({
-      tipo: datos.get('tipo'),
-      temporadas: datos.getAll('temporadas'),
-      estilos: datos.getAll('estilos'),
-    })
-    setErrores(analisis.ok ? {} : analisis.errores)
-    if (!analisis.ok) return
-
-    setGuardando(true)
+  async function hacer(accion: () => Promise<void>, fallo: string) {
+    setErrores({})
+    setOcupado(true)
     try {
-      await corregirPrenda(prenda.id, {
-        ...analisis.valor,
-        color: datos.get('color') as Color,
-        colorSecundario: (datos.get('colorSecundario') as Color) || undefined,
-      })
+      await accion()
       alTerminar()
     } catch (error) {
       console.error(error)
-      setErrores({ general: 'No se ha podido guardar. Inténtalo de nuevo.' })
-      setGuardando(false)
+      setErrores({ general: fallo })
+      setOcupado(false)
     }
   }
 
+  async function guardar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault()
+    const ficha = validarFicha(leer(evento.currentTarget), estaPendiente(prenda))
+    if (!ficha.ok) {
+      setErrores(ficha.errores)
+      return
+    }
+    await hacer(
+      () => corregirPrenda(prenda.id, { ...ficha.valor, fotoUrl: foto }),
+      'No se ha podido guardar. Inténtalo de nuevo.',
+    )
+  }
+
   return (
-    <form onSubmit={guardar} className="flex w-full max-w-sm flex-col gap-4 text-left">
-      <h2 className="text-xl font-semibold">¿Está bien?</h2>
-      <ImagenPrenda prenda={prenda} className="h-64 w-full rounded-xl" />
-      <label className="block">
-        Tipo
-        <SelectorTipo name="tipo" defaultValue={prenda.tipo} className={CAMPO} />
-      </label>
-      <label className="block">
-        Color
-        <select name="color" defaultValue={prenda.color} className={CAMPO}>
-          {COLORES.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-      </label>
-      <label className="block">
-        Color secundario
-        <select name="colorSecundario" defaultValue={prenda.colorSecundario ?? ''} className={CAMPO}>
-          <option value="">Ninguno</option>
-          {COLORES.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-      </label>
-      <Casillas
-        titulo="Temporadas"
-        nombre="temporadas"
-        opciones={TEMPORADAS}
-        marcadas={prenda.temporadas}
-        error={errores.temporadas && 'Marca al menos una temporada'}
-      />
-      <Casillas
-        titulo="Estilos"
-        nombre="estilos"
-        opciones={ESTILOS}
-        marcadas={prenda.estilos}
-        error={errores.estilos && 'Marca al menos un estilo'}
-      />
-      {errores.general && (
-        <p role="alert" className={ERROR}>
-          {errores.general}
-        </p>
+    <>
+      {aBuscar && (
+        <ElegirFoto
+          prenda={aBuscar}
+          sinFoto="Volver sin cambiarla"
+          ocupado={false}
+          alElegir={(elegida) => {
+            setFoto(elegida)
+            setABuscar(undefined)
+          }}
+          alSeguirSinFoto={() => setABuscar(undefined)}
+        />
       )}
-      <button type="submit" disabled={guardando} className={BOTON}>
-        {guardando ? 'Guardando…' : 'Guardar'}
-      </button>
-    </form>
+      {/* Se esconde en vez de quitarse, para no perder lo escrito. */}
+      <form
+        ref={formulario}
+        onSubmit={guardar}
+        noValidate
+        className={aBuscar ? 'hidden' : 'flex w-full max-w-sm flex-col gap-4 text-left'}
+      >
+        <h2 className="text-xl font-semibold">{recienAnadida ? '¿Está bien?' : 'Editar prenda'}</h2>
+        <ImagenPrenda prenda={{ ...prenda, fotoUrl: foto }} className="h-64 w-full rounded-xl" />
+        <button
+          type="button"
+          onClick={() => setABuscar(leer(formulario.current!) as Prenda)}
+          disabled={ocupado}
+          className={ENLACE}
+        >
+          Cambiar foto
+        </button>
+        <Campo titulo="Marca" error={errores.marca}>
+          <input name="marca" defaultValue={prenda.marca} maxLength={80} className={CAMPO} />
+        </Campo>
+        <Campo titulo="Modelo" error={errores.modelo}>
+          <input name="modelo" defaultValue={prenda.modelo} maxLength={80} className={CAMPO} />
+        </Campo>
+        <Campo titulo="Descripción" error={errores.detalle}>
+          <input name="detalle" defaultValue={prenda.detalle} maxLength={200} className={CAMPO} />
+        </Campo>
+        <Campo titulo="Talla" error={errores.talla}>
+          <input name="talla" defaultValue={prenda.talla} className={CAMPO} />
+        </Campo>
+        <Campo titulo="Tipo" error={errores.tipo}>
+          <SelectorTipo
+            name="tipo"
+            defaultValue={prenda.tipo ?? ''}
+            vacio={prenda.tipo ? undefined : 'Elige el tipo'}
+            className={CAMPO}
+          />
+        </Campo>
+        <Campo titulo="Color">
+          <select name="color" defaultValue={prenda.color} className={CAMPO}>
+            {COLORES.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </Campo>
+        <Campo titulo="Color secundario">
+          <select
+            name="colorSecundario"
+            defaultValue={prenda.colorSecundario ?? ''}
+            className={CAMPO}
+          >
+            <option value="">Ninguno</option>
+            {COLORES.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </Campo>
+        <Casillas
+          titulo="Temporadas"
+          nombre="temporadas"
+          opciones={TEMPORADAS}
+          marcadas={prenda.temporadas}
+          error={errores.temporadas && 'Marca al menos una temporada'}
+        />
+        <Casillas
+          titulo="Estilos"
+          nombre="estilos"
+          opciones={ESTILOS}
+          marcadas={prenda.estilos}
+          error={errores.estilos && 'Marca al menos un estilo'}
+        />
+        {errores.general && (
+          <p role="alert" className={ERROR}>
+            {errores.general}
+          </p>
+        )}
+        <button type="submit" disabled={ocupado} className={BOTON}>
+          {ocupado ? 'Guardando…' : 'Guardar'}
+        </button>
+        {!recienAnadida && (
+          <>
+            <button type="button" onClick={alVolver} disabled={ocupado} className={ENLACE}>
+              Volver sin guardar
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                hacer(
+                  () => archivarPrenda(prenda.id, !prenda.archivada),
+                  'No se ha podido mover. Inténtalo de nuevo.',
+                )
+              }
+              disabled={ocupado}
+              className={ENLACE}
+            >
+              {prenda.archivada ? 'Recuperar' : 'Archivar'}
+            </button>
+            {confirmando ? (
+              <div role="group" aria-label="Confirmar borrado" className="text-center">
+                <p>¿Borrar para siempre? No se puede recuperar.</p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    hacer(
+                      () => borrarPrenda(prenda.id),
+                      'No se ha podido borrar. Inténtalo de nuevo.',
+                    )
+                  }
+                  disabled={ocupado}
+                  className="px-4 py-2 font-medium text-red-700 underline"
+                >
+                  Sí, borrar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmando(false)}
+                  disabled={ocupado}
+                  className={ENLACE}
+                >
+                  No
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmando(true)}
+                disabled={ocupado}
+                className="px-4 py-2 text-red-700 underline"
+              >
+                Borrar
+              </button>
+            )}
+          </>
+        )}
+      </form>
+    </>
   )
 }
 
