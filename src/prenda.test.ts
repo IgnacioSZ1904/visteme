@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'vitest'
-import { estaPendiente, TIPOS, validarAlta, validarAnalisis, ZONAS, type Analisis } from './prenda.ts'
+import {
+  estaPendiente,
+  textoDeBusqueda,
+  TIPOS,
+  validarAlta,
+  validarAnalisis,
+  ZONAS,
+  type Analisis,
+} from './prenda.ts'
 
 const analisis: Analisis = {
   tipo: 'camisa',
@@ -7,7 +15,7 @@ const analisis: Analisis = {
   estilos: ['casual', 'elegante'],
 }
 const CON_MODELO = { marca: "Levi's", modelo: '501', talla: '42', color: 'azul' }
-const SIN_MODELO = { tipo: 'camiseta', talla: 'M', color: 'negro' }
+const SIN_MODELO = { tipo: 'camiseta', talla: 'M', color: 'negro', detalle: 'de hombre, ancha' }
 
 const errores = (datos: Parameters<typeof validarAlta>[0]) => {
   const r = validarAlta(datos)
@@ -19,12 +27,8 @@ describe('alta de una prenda', () => {
     expect(validarAlta({ ...CON_MODELO, modelo: ' 501 ' })).toEqual({ ok: true, valor: CON_MODELO })
   })
 
-  test('acepta tipo, talla y color, con detalle opcional', () => {
-    expect(validarAlta({ ...SIN_MODELO, detalle: ' ' })).toEqual({ ok: true, valor: SIN_MODELO })
-    expect(validarAlta({ ...SIN_MODELO, detalle: 'ancha' })).toEqual({
-      ok: true,
-      valor: { ...SIN_MODELO, detalle: 'ancha' },
-    })
+  test('sin modelo, acepta tipo, descripción, talla y color', () => {
+    expect(validarAlta(SIN_MODELO)).toEqual({ ok: true, valor: SIN_MODELO })
   })
 
   test('dice todo lo que falta', () => {
@@ -36,6 +40,7 @@ describe('alta de una prenda', () => {
     })
     expect(errores({ tipo: '', talla: 'M', color: 'negro' })).toEqual({
       tipo: 'Falta el tipo de prenda',
+      detalle: 'Falta la descripción',
     })
   })
 
@@ -74,6 +79,16 @@ describe('prenda', () => {
 
     expect(estaPendiente(alta)).toBe(true)
     expect(estaPendiente({ ...alta, ...analisis })).toBe(false)
+  })
+
+  test('su foto se busca por marca y modelo o por la descripción', () => {
+    const comun = { talla: 'M', color: 'negro', tipo: 'polo' } as const
+
+    expect(textoDeBusqueda({ ...comun, marca: 'Lacoste', modelo: 'L.12.12' })).toBe(
+      'Lacoste L.12.12 negro',
+    )
+    expect(textoDeBusqueda({ ...comun, detalle: 'ancho' })).toBe('polo ancho negro')
+    expect(textoDeBusqueda(comun)).toBe('polo negro')
   })
 
   test('cada tipo pertenece a una zona conocida', () => {

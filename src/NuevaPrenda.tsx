@@ -35,35 +35,31 @@ export default function NuevaPrenda({ alGuardar, alCancelar }: Props) {
     }
   }
 
-  async function enviar(evento: FormEvent) {
+  function enviar(evento: FormEvent) {
     evento.preventDefault()
     const { marca, modelo, talla, color, tipo, detalle } = datos
     const resultado = validarAlta(
       conModelo ? { marca, modelo, talla, color } : { tipo, detalle, talla, color },
     )
     setErrores(resultado.ok ? {} : resultado.errores)
-    if (!resultado.ok) return
-    if (conModelo) setAlta(resultado.valor)
-    else await guardar(resultado.valor)
+    if (resultado.ok) setAlta(resultado.valor)
   }
 
-  const errorGeneral = errores.general && (
-    <p role="alert" className={ERROR}>
-      {errores.general}
-    </p>
-  )
-
-  if (alta?.marca && alta.modelo) {
+  if (alta) {
     return (
       <>
         <ElegirFoto
-          busqueda={{ marca: alta.marca, modelo: alta.modelo, color: alta.color }}
+          prenda={alta}
           sinFoto="Guardar sin foto"
           ocupado={guardando}
           alElegir={(fotoUrl) => guardar({ ...alta, fotoUrl })}
           alSeguirSinFoto={() => guardar(alta)}
         />
-        {errorGeneral}
+        {errores.general && (
+          <p role="alert" className={ERROR}>
+            {errores.general}
+          </p>
+        )}
         <button
           type="button"
           onClick={() => setAlta(undefined)}
@@ -89,9 +85,18 @@ export default function NuevaPrenda({ alGuardar, alCancelar }: Props) {
           </Campo>
         </>
       ) : (
-        <Campo titulo="Tipo" error={errores.tipo}>
-          <SelectorTipo {...campo('tipo')} vacio="Elige el tipo" />
-        </Campo>
+        <>
+          <Campo titulo="Tipo" error={errores.tipo}>
+            <SelectorTipo {...campo('tipo')} vacio="Elige el tipo" />
+          </Campo>
+          <Campo titulo="Descripción" error={errores.detalle}>
+            <input
+              {...campo('detalle')}
+              maxLength={200}
+              placeholder="De hombre, ancha, cuello alto…"
+            />
+          </Campo>
+        </>
       )}
       <Campo titulo="Talla" error={errores.talla}>
         <input {...campo('talla')} />
@@ -104,27 +109,20 @@ export default function NuevaPrenda({ alGuardar, alCancelar }: Props) {
           ))}
         </select>
       </Campo>
-      {!conModelo && (
-        <Campo titulo="Detalle (opcional)">
-          <input {...campo('detalle')} maxLength={200} placeholder="Ancha, cuello alto…" />
-        </Campo>
-      )}
       <button
         type="button"
         onClick={() => {
           setConModelo(!conModelo)
           setErrores({})
         }}
-        disabled={guardando}
         className={ENLACE}
       >
         {conModelo ? 'No sé el modelo' : 'Sé la marca y el modelo'}
       </button>
-      {errorGeneral}
-      <button type="submit" disabled={guardando} className={BOTON}>
-        {guardando ? 'Guardando…' : conModelo ? 'Buscar fotos' : 'Guardar'}
+      <button type="submit" className={BOTON}>
+        Buscar fotos
       </button>
-      <button type="button" onClick={alCancelar} disabled={guardando} className={ENLACE}>
+      <button type="button" onClick={alCancelar} className={ENLACE}>
         Cancelar
       </button>
     </form>

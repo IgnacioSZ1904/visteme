@@ -17,8 +17,17 @@ const ESQUEMA = {
 
 const INSTRUCCIONES = `Clasifica una prenda para un armario virtual. El usuario te da sus datos en JSON.
 - tipo: el que más se parezca de la lista. Si los datos ya traen un tipo, repítelo.
-- temporadas: todas en las que se suela llevar en España, al menos una.
-- estilos: todos los que encajen, al menos uno.
+- temporadas: solo aquellas en las que de verdad apetece llevarla en España. Piensa en el abrigo que da: algo grueso (abrigo, plumífero, lana, forro) es de otoño e invierno, nunca de verano; algo fino o corto (lino, tirantes, sandalias) es de primavera y verano. Marca las cuatro solo en prendas que no dependen del tiempo, como una camiseta básica, un vaquero o un cinturón.
+- estilos: solo el uso principal, normalmente uno, y dos como mucho. En caso de duda, menos.
+  - casual: para el día a día.
+  - elegante: oficina, cenas o ceremonias. Camisas de vestir, americanas y zapatos.
+  - deporte: solo ropa técnica o hecha para entrenar. Una camisa, unos zapatos o un vaquero nunca son deporte.
+  - fiesta: solo prendas llamativas o de noche.
+Ejemplos:
+- Abrigo de lana: otoño e invierno; elegante.
+- Camisa Oxford: primavera, verano y otoño; casual y elegante.
+- Zapatos de vestir: primavera, otoño e invierno; elegante.
+- Zapatillas de correr: las cuatro; deporte.
 Usa lo que sepas de la marca y el modelo.`
 
 export type Descripcion = {

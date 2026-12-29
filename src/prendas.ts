@@ -77,12 +77,10 @@ async function llamar<T>(
   }
 }
 
-export type Busqueda = { marca: string; modelo: string; color: Color }
-
-export function buscarFotos({ marca, modelo, color }: Busqueda) {
+export function buscarFotos(consulta: string) {
   return llamar<{ fotos: string[] }>(
     '/api/fotos',
-    { marca, modelo, color },
+    { consulta },
     'No se han podido buscar fotos. Prueba más tarde.',
   )
 }

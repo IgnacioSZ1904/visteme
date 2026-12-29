@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { BOTON, ENLACE, ERROR } from './estilos.ts'
-import { buscarFotos, type Busqueda } from './prendas.ts'
+import { type Prenda, textoDeBusqueda } from './prenda.ts'
+import { buscarFotos } from './prendas.ts'
 
 type Props = {
-  busqueda: Busqueda
+  prenda: Prenda
   sinFoto: string
   ocupado: boolean
   alElegir: (foto: string) => void
@@ -12,14 +13,14 @@ type Props = {
 
 const LADO_MINIMO = 150
 
-export default function ElegirFoto({ busqueda, sinFoto, ocupado, alElegir, alSeguirSinFoto }: Props) {
-  const { marca, modelo, color } = busqueda
+export default function ElegirFoto({ prenda, sinFoto, ocupado, alElegir, alSeguirSinFoto }: Props) {
+  const consulta = textoDeBusqueda(prenda)
   const [fotos, setFotos] = useState<string[]>()
   const [error, setError] = useState('')
 
   useEffect(() => {
     let vigente = true
-    buscarFotos({ marca, modelo, color }).then((r) => {
+    buscarFotos(consulta).then((r) => {
       if (!vigente) return
       if (r.error !== undefined) setError(r.error)
       setFotos(r.error === undefined ? r.datos.fotos : [])
@@ -27,17 +28,17 @@ export default function ElegirFoto({ busqueda, sinFoto, ocupado, alElegir, alSeg
     return () => {
       vigente = false
     }
-  }, [marca, modelo, color])
+  }, [consulta])
 
   // Fuera las que la tienda no deja ver y las que son iconos.
   const descartar = (foto: string) => setFotos((antes) => antes?.filter((f) => f !== foto))
 
   return (
     <section className="flex w-full max-w-sm flex-col gap-4 text-left">
-      <h2 className="text-xl font-semibold">Elige la foto</h2>
-      <p className="text-stone-600">
-        {marca} {modelo}, {color}
-      </p>
+      <h2 className="text-xl font-semibold">
+        {prenda.modelo ? 'Elige la foto' : 'Elige la que más se parezca'}
+      </h2>
+      <p className="text-stone-600">{consulta}</p>
       {!fotos && <p role="status">Buscando fotos…</p>}
       {error && (
         <p role="alert" className={ERROR}>

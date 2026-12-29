@@ -55,7 +55,7 @@ export type Temporada = (typeof TEMPORADAS)[number]
 export const ESTILOS = ['casual', 'elegante', 'deporte', 'fiesta'] as const
 export type Estilo = (typeof ESTILOS)[number]
 
-// Lo que introduce el usuario: marca y modelo o, si no los sabe, el tipo de prenda.
+// Lo que introduce el usuario: marca y modelo o, si no los sabe, tipo y descripción.
 export type Alta = {
   talla: string
   color: Color
@@ -115,6 +115,7 @@ export function validarAlta(datos: {
   } else if (!esTipo(tipo)) {
     errores.tipo = 'Falta el tipo de prenda'
   }
+  if (tipo !== undefined && !detalle) errores.detalle = 'Falta la descripción'
 
   if (Object.keys(errores).length > 0) return { ok: false, errores }
   return { ok: true, valor: { talla, color, marca, modelo, tipo, detalle } as Alta }
@@ -130,6 +131,12 @@ export function validarAnalisis(datos: unknown): Resultado<Analisis> {
 
   if (Object.keys(errores).length > 0) return { ok: false, errores }
   return { ok: true, valor: { tipo, temporadas, estilos } as Analisis }
+}
+
+// El texto con el que se busca su foto: marca y modelo o, si no se saben, la descripción.
+export function textoDeBusqueda({ marca, modelo, tipo, detalle, color }: Prenda): string {
+  const partes = marca && modelo ? [marca, modelo] : [tipo ?? modelo, detalle]
+  return [...partes, color].filter(Boolean).join(' ')
 }
 
 // Le faltan los datos que completa el LLM.

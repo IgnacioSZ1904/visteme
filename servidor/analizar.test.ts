@@ -106,6 +106,19 @@ test('no cambia lo que indicó la persona', async () => {
   expect(Object.keys(cambios)).toEqual(['tipo', 'temporadas', 'estilos'])
 })
 
+test('quita lo que no pega con el tipo que indicó la persona', async () => {
+  prenda = { ...OXFORD, tipo: 'abrigo' }
+  groq.mockImplementation(async () =>
+    respuestaGroq({ tipo: 'camiseta', temporadas: ['verano', 'invierno'], estilos: ['deporte'] }),
+  )
+  await pedir()
+  expect(update).toHaveBeenCalledWith({
+    tipo: 'abrigo',
+    temporadas: ['invierno'],
+    estilos: ['casual'],
+  })
+})
+
 test('sin sesión no llama a Groq', async () => {
   getUser.mockResolvedValue({ data: { user: null }, error: new Error('no') })
   expect((await pedir()).status).toBe(401)

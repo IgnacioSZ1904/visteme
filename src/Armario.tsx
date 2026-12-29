@@ -76,10 +76,10 @@ export default function Armario() {
   }
 
   const abierta = vista.nombre !== 'lista' && prendas?.find((p) => p.id === vista.id)
-  if (abierta && vista.nombre === 'foto' && abierta.marca && abierta.modelo) {
+  if (abierta && vista.nombre === 'foto') {
     return (
       <ElegirFoto
-        busqueda={{ marca: abierta.marca, modelo: abierta.modelo, color: abierta.color }}
+        prenda={abierta}
         sinFoto="Volver sin cambiarla"
         ocupado={cambiando}
         alElegir={(foto) => ponerFoto(abierta.id, foto)}
@@ -133,6 +133,7 @@ export default function Armario() {
                   {prenda.marca} {prenda.modelo}
                 </p>
               )}
+              {prenda.detalle && <p className="text-sm text-stone-600">{prenda.detalle}</p>}
               <p className="text-sm text-stone-600">Talla {prenda.talla}</p>
               {prenda.temporadas && (
                 <p className="text-sm text-stone-600">{prenda.temporadas.join(', ')}</p>
@@ -154,14 +155,14 @@ export default function Armario() {
                   </button>
                 )
               )}
-              {prenda.marca && prenda.modelo && (!prenda.fotoUrl || rotas.includes(prenda.id)) && (
+              {(!prenda.fotoUrl || rotas.includes(prenda.id)) && (
                 <button
                   type="button"
                   onClick={() => setVista({ nombre: 'foto', id: prenda.id })}
                   disabled={analizando !== undefined}
                   className={`-ml-4 text-sm ${ENLACE}`}
                 >
-                  Buscar otra foto
+                  Buscar foto
                 </button>
               )}
             </div>

@@ -84,25 +84,26 @@ test('con marca y modelo: elijo la foto, la IA completa y puedo corregir', async
   expect(await screen.findByRole('button', { name: 'Añadir prenda' })).toBeInTheDocument()
 })
 
-test('sin modelo: guarda con tipo, color y talla, no busca fotos y enseña el dibujo', async () => {
+test('sin modelo: busca la foto por la descripción y la guardo', async () => {
   await anadir()
   pulsar('No sé el modelo')
   escribir('Tipo', 'camiseta')
+  escribir('Descripción', 'de hombre, ancha')
   escribir('Talla', 'M')
   escribir('Color', 'negro')
-  escribir('Detalle (opcional)', 'ancha')
-  armario.cargarPrendas.mockResolvedValue([
-    { id: 'p1', tipo: 'camiseta', talla: 'M', color: 'negro', detalle: 'ancha' },
-  ])
-  armario.analizarPrenda.mockResolvedValue('Se ha llegado al límite de la IA.')
-  pulsar('Guardar')
+  pulsar('Buscar fotos')
+  fireEvent.click(await screen.findByRole('button', { name: 'Elegir la foto 1' }))
 
-  expect(await screen.findByRole('img', { name: 'Dibujo: camiseta, negro' })).toBeInTheDocument()
-  expect(armario.guardarPrenda).toHaveBeenCalledWith(
-    expect.objectContaining({ tipo: 'camiseta', talla: 'M', color: 'negro', detalle: 'ancha' }),
+  await waitFor(() =>
+    expect(armario.guardarPrenda).toHaveBeenCalledWith({
+      tipo: 'camiseta',
+      detalle: 'de hombre, ancha',
+      talla: 'M',
+      color: 'negro',
+      fotoUrl: FOTO,
+    }),
   )
-  expect(armario.buscarFotos).not.toHaveBeenCalled()
-  expect(screen.queryByRole('button', { name: 'Buscar otra foto' })).not.toBeInTheDocument()
+  expect(armario.buscarFotos).toHaveBeenCalledWith('camiseta de hombre, ancha negro')
 })
 
 test('si el buscador falla, lo dice y se puede guardar sin foto', async () => {
@@ -129,15 +130,15 @@ test('se pueden cambiar los datos sin volver a escribirlos', async () => {
   expect(screen.getByLabelText('Modelo')).toHaveValue('Oxford')
 })
 
-test('si la foto deja de verse, sale el dibujo y se puede buscar otra', async () => {
+test('si la foto deja de verse, se dice y se puede buscar otra', async () => {
   armario.cargarPrendas.mockResolvedValue([COMPLETA])
   render(<Armario />)
   const foto = await screen.findByRole('img', { name: 'camisa' })
-  expect(screen.queryByRole('button', { name: 'Buscar otra foto' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Buscar foto' })).not.toBeInTheDocument()
   fireEvent.error(foto)
-  expect(screen.getByRole('img', { name: 'Dibujo: camisa, blanco' })).toBeInTheDocument()
+  expect(screen.getByText('Sin foto')).toBeInTheDocument()
 
-  pulsar('Buscar otra foto')
+  pulsar('Buscar foto')
   fireEvent.click(await screen.findByRole('button', { name: 'Elegir la foto 2' }))
   await waitFor(() =>
     expect(armario.cambiarFoto).toHaveBeenCalledWith('p1', 'https://tienda.es/2.jpg'),

@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
-import { validarAnalisis } from '../src/prenda.js'
+import { type Tipo, validarAnalisis } from '../src/prenda.js'
+import { quitarIncoherencias } from './coherencia.js'
 import { error, identificar, SIN_SESION_GUARDADA, variable } from './comun.js'
 import { clasificarPrenda, type Descripcion, LimiteAgotado, MODELO } from './groq.js'
 
@@ -48,10 +49,14 @@ export async function analizar(request: Request): Promise<Response> {
     return error(502, 'La IA no ha podido completar la prenda. Prueba más tarde.')
   }
 
-  const { tipo, temporadas, estilos } = resultado.valor
+  // El tipo que indicó la persona manda.
+  const { tipo, temporadas, estilos } = quitarIncoherencias({
+    ...resultado.valor,
+    tipo: (prenda.tipo as Tipo | null) ?? resultado.valor.tipo,
+  })
   const guardado = await persona.cliente
     .from('prendas')
-    .update({ tipo: prenda.tipo ?? tipo, temporadas, estilos }) // El tipo que indicó la persona manda.
+    .update({ tipo, temporadas, estilos })
     .eq('id', id)
   if (guardado.error) {
     console.error(guardado.error)

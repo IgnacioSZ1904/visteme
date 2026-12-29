@@ -7,7 +7,7 @@ vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ auth: { getUser
 
 const tavily = vi.fn()
 
-function pedir(cuerpo: object = { marca: "Levi's", modelo: '501', color: 'azul' }) {
+function pedir(cuerpo: object = { consulta: "Levi's 501 azul" }) {
   return fotos(
     new Request('https://visteme.test/api/fotos', {
       method: 'POST',
@@ -32,7 +32,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('busca por marca, modelo y color con una búsqueda de un solo crédito', async () => {
+test('busca lo que se le pide con una búsqueda de un solo crédito', async () => {
   const r = await pedir()
   expect(await r.json()).toEqual({ fotos: ['https://a.es/1.jpg'] })
   const [, { headers, body }] = tavily.mock.calls[0]
@@ -71,9 +71,9 @@ test('sin sesión no busca', async () => {
 
 test.each([
   {},
-  { marca: ' ', modelo: '501', color: 'azul' },
-  { marca: 'x'.repeat(81), modelo: '501', color: 'azul' },
-])('no busca si faltan datos o son demasiado largos', async (cuerpo) => {
+  { consulta: ' ' },
+  { consulta: 'x'.repeat(301) },
+])('no busca si falta la descripción o es demasiado larga', async (cuerpo) => {
   expect((await pedir(cuerpo)).status).toBe(400)
   expect(tavily).not.toHaveBeenCalled()
 })
