@@ -12,6 +12,7 @@ const migraciones = import.meta.glob<string>('../supabase/migrations/*.sql', {
 const SUPABASE = `
   create role anon;
   create role authenticated;
+  create role service_role bypassrls;
   create schema auth;
   create table auth.users (id uuid primary key);
   create function auth.uid() returns uuid language sql stable
@@ -24,7 +25,7 @@ const SUPABASE = `
   alter table storage.objects enable row level security;
   create function storage.foldername(name text) returns text[] language sql immutable
     as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
-  grant usage on schema auth, storage, public to anon, authenticated;
+  grant usage on schema auth, storage, public to anon, authenticated, service_role;
   grant all on storage.objects to anon, authenticated;
 `
 
@@ -104,4 +105,26 @@ test.each([
   ['sin foto ni color', "insert into prendas (talla, modelo) values ('M', 'Levis 501')"],
 ])('rechaza una prenda %s', async (_caso, sql) => {
   await expect(como(ANA, sql)).rejects.toThrow('violates')
+})
+
+test('desde la app nadie puede ver ni cambiar los tokens gastados', async () => {
+  for (const sql of [
+    'select * from uso_llm',
+    "insert into uso_llm (modelo, tokens) values ('m', 1)",
+    'update uso_llm set tokens = 0',
+    'delete from uso_llm',
+  ]) {
+    await expect(como(ANA, sql)).rejects.toThrow('permission denied')
+    await expect(como(null, sql)).rejects.toThrow('permission denied')
+  }
+})
+
+test('el servidor puede apuntar los tokens gastados', async () => {
+  await db.exec('set role service_role')
+  try {
+    await db.query(`insert into uso_llm (user_id, modelo, tokens) values ('${ANA}', 'm', 2900)`)
+    expect((await db.query('select tokens from uso_llm')).rows).toEqual([{ tokens: 2900 }])
+  } finally {
+    await db.exec('reset role')
+  }
 })

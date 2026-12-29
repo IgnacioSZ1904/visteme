@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
+import Armario from './Armario.tsx'
 import Login from './Login.tsx'
 import { supabase } from './supabase.ts'
 
@@ -13,12 +14,12 @@ export default function App() {
   }, [])
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-2 bg-stone-50 p-6 text-center text-stone-900">
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-stone-50 p-6 text-center text-stone-900">
       <h1 className="text-3xl font-semibold">Visteme</h1>
       {sesion === null && <Login />}
       {sesion && (
         <>
-          <p className="text-stone-600">Tu armario está vacío.</p>
+          <Armario key={sesion.user.id} usuario={sesion.user.id} />
           <button
             type="button"
             onClick={() => supabase.auth.signOut({ scope: 'local' })}

@@ -9,6 +9,7 @@ const auth = vi.hoisted(() => ({
   signOut: vi.fn(),
 }))
 vi.mock('./supabase.ts', () => ({ supabase: { auth } }))
+vi.mock('./Armario.tsx', () => ({ default: () => 'Aquí va el armario' }))
 
 function conSesion(sesion: object | null) {
   auth.onAuthStateChange.mockImplementation((avisar) => {
@@ -29,7 +30,7 @@ test('sin sesión solo muestra el login', () => {
   render(<App />)
 
   expect(screen.getByRole('button', { name: 'Entrar con Google' })).toBeInTheDocument()
-  expect(screen.queryByText('Tu armario está vacío.')).not.toBeInTheDocument()
+  expect(screen.queryByText('Aquí va el armario')).not.toBeInTheDocument()
 })
 
 test('el botón de entrar abre Google', () => {
@@ -47,7 +48,7 @@ test('con sesión muestra el armario y se puede salir', () => {
   conSesion({ user: { id: '1' } })
   render(<App />)
 
-  expect(screen.getByText('Tu armario está vacío.')).toBeInTheDocument()
+  expect(screen.getByText('Aquí va el armario')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Entrar con Google' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Salir' }))
   expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
