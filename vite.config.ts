@@ -10,8 +10,6 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
-      // Pesa 15 MB y solo hace falta al quitar un fondo: se descarga entonces.
-      workbox: { globIgnores: ['**/*.wasm'] },
       manifest: {
         name: 'Visteme',
         short_name: 'Visteme',

@@ -3,7 +3,7 @@ import Campo from './Campo.tsx'
 import ElegirFoto from './ElegirFoto.tsx'
 import { BOTON, CAMPO, ENLACE, ERROR } from './estilos.ts'
 import { type Alta, COLORES, validarAlta } from './prenda.ts'
-import { type FotoElegida, guardarPrenda } from './prendas.ts'
+import { guardarPrenda } from './prendas.ts'
 import SelectorTipo from './SelectorTipo.tsx'
 
 type Props = { alGuardar: (id: string) => void; alCancelar: () => void }
@@ -24,11 +24,11 @@ export default function NuevaPrenda({ alGuardar, alCancelar }: Props) {
     className: CAMPO,
   })
 
-  async function guardar(prenda: Alta, foto?: FotoElegida) {
+  async function guardar(prenda: Alta, fotoUrl?: string) {
     setGuardando(true)
     setErrores({})
     try {
-      alGuardar(await guardarPrenda(prenda, foto))
+      alGuardar(await guardarPrenda(prenda, fotoUrl))
     } catch (error) {
       console.error(error)
       setErrores({ general: 'No se ha podido guardar. Inténtalo de nuevo.' })
@@ -53,7 +53,7 @@ export default function NuevaPrenda({ alGuardar, alCancelar }: Props) {
           prenda={alta}
           sinFoto="Guardar sin foto"
           ocupado={guardando}
-          alElegir={(foto) => guardar(alta, foto)}
+          alElegir={(fotoUrl) => guardar(alta, fotoUrl)}
           alSeguirSinFoto={() => guardar(alta)}
         />
         {errores.general && (

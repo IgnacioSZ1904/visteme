@@ -4,7 +4,6 @@ import { error, identificar } from './comun.js'
 
 const LADO = 800
 const MAXIMO_DESCARGA = 10_000_000
-const MAXIMO_SUBIDA = 4_000_000
 const FORMATOS = ['jpeg', 'png', 'webp', 'heif', 'gif']
 
 // Solo direcciones públicas por https, para que nadie use el servidor para llegar a otros sitios.
@@ -53,38 +52,22 @@ async function aWebp(datos: Uint8Array): Promise<Buffer> {
     .toBuffer()
 }
 
-// Devuelve la foto de una tienda, porque el navegador no puede leer las de otras webs.
-export async function descargarFoto(request: Request): Promise<Response> {
+// Copia la foto de una tienda en la carpeta de la persona y devuelve dónde ha quedado.
+// Si la tienda no la da, responde sin imagen: la prenda se guarda solo con el enlace.
+export async function guardarImagen(request: Request): Promise<Response> {
   const { url } = ((await request.json().catch(() => null)) ?? {}) as { url?: unknown }
   if (typeof url !== 'string' || url.length > 2000 || !URL.canParse(url)) {
     return error(400, 'Falta el enlace de la foto')
-  }
-  if (!(await identificar(request))) return error(401, 'Hay que iniciar sesión')
-
-  try {
-    const foto = await aWebp(await descargar(url))
-    return new Response(new Uint8Array(foto), { headers: { 'Content-Type': 'image/webp' } })
-  } catch (e) {
-    console.error(e)
-    return error(502, 'La tienda no deja descargar esta foto.')
-  }
-}
-
-// Guarda la imagen elegida en la carpeta de la persona y devuelve dónde ha quedado.
-export async function guardarImagen(request: Request): Promise<Response> {
-  const datos = new Uint8Array(await request.arrayBuffer())
-  if (datos.length === 0 || datos.length > MAXIMO_SUBIDA) {
-    return error(400, 'Falta la imagen o pesa demasiado')
   }
   const persona = await identificar(request)
   if (!persona) return error(401, 'Hay que iniciar sesión')
 
   let webp: Buffer
   try {
-    webp = await aWebp(datos)
+    webp = await aWebp(await descargar(url))
   } catch (e) {
-    console.error(e)
-    return error(400, 'La imagen no vale')
+    console.warn('No se ha podido copiar la foto:', e)
+    return Response.json({})
   }
   const imagen = `${persona.id}/${crypto.randomUUID()}.webp`
   const { error: fallo } = await persona.cliente.storage
