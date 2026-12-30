@@ -15,9 +15,9 @@ vi.mock('./prendas.ts', () => armario)
 
 const alCombinar = vi.fn()
 const FOTO = 'https://tienda.es/1.jpg'
-const ALTA = { marca: 'Alvaro Moreno', modelo: 'Oxford', talla: 'M', color: 'blanco' }
+const ALTA = { para: 'hombre', tipo: 'camisa', marca: 'Alvaro Moreno', modelo: 'Oxford', talla: 'M', color: 'blanco' }
 const PENDIENTE = { id: 'p1', archivada: false, ...ALTA, fotoUrl: FOTO }
-const COMPLETA = { ...PENDIENTE, tipo: 'camisa', temporadas: ['verano'], estilos: ['elegante'] }
+const COMPLETA = { ...PENDIENTE, temporadas: ['verano'], estilos: ['elegante'] }
 
 const boton = (name: string) => screen.getByRole('button', { name })
 const pulsar = (nombre: string) => fireEvent.click(boton(nombre))
@@ -47,6 +47,8 @@ async function anadir() {
 
 async function buscar() {
   await anadir()
+  fireEvent.click(screen.getByLabelText('hombre'))
+  escribir('Tipo', ALTA.tipo)
   escribir('Marca', ALTA.marca)
   escribir('Modelo', ALTA.modelo)
   escribir('Talla', ALTA.talla)
@@ -58,7 +60,7 @@ async function buscar() {
 test('si falta algo no busca ni guarda, y dice qué falta', async () => {
   await anadir()
   pulsar('Buscar fotos')
-  for (const falta of ['la marca', 'el modelo', 'la talla', 'el color']) {
+  for (const falta of ['para quién es', 'el tipo de prenda', 'la marca', 'el modelo', 'la talla', 'el color']) {
     expect(screen.getByText(`Falta ${falta}`)).toBeInTheDocument()
   }
   expect(armario.buscarFotos).not.toHaveBeenCalled()
@@ -71,10 +73,8 @@ test('con marca y modelo: elijo la foto, la IA completa y puedo corregir', async
   await elegirFoto()
 
   expect(await screen.findByText('¿Está bien?')).toBeInTheDocument()
-  expect(armario.guardarPrenda).toHaveBeenCalledWith(
-    expect.objectContaining(ALTA),
-    FOTO,
-  )
+  expect(armario.buscarFotos).toHaveBeenCalledWith('camisa Alvaro Moreno Oxford blanco hombre')
+  expect(armario.guardarPrenda).toHaveBeenCalledWith(ALTA, FOTO)
   expect(screen.getByLabelText('Tipo')).toHaveValue('camisa')
 
   escribir('Tipo', 'polo')
@@ -93,8 +93,9 @@ test('con marca y modelo: elijo la foto, la IA completa y puedo corregir', async
 test('sin modelo: busca la foto por la descripción y la guardo', async () => {
   await anadir()
   pulsar('No sé el modelo')
+  fireEvent.click(screen.getByLabelText('mujer'))
   escribir('Tipo', 'camiseta')
-  escribir('Descripción', 'de hombre, ancha')
+  escribir('Descripción', 'ancha')
   escribir('Talla', 'M')
   escribir('Color', 'negro')
   pulsar('Buscar fotos')
@@ -102,11 +103,28 @@ test('sin modelo: busca la foto por la descripción y la guardo', async () => {
 
   await waitFor(() =>
     expect(armario.guardarPrenda).toHaveBeenCalledWith(
-      { tipo: 'camiseta', detalle: 'de hombre, ancha', talla: 'M', color: 'negro' },
+      { para: 'mujer', tipo: 'camiseta', detalle: 'ancha', talla: 'M', color: 'negro' },
       FOTO,
     ),
   )
-  expect(armario.buscarFotos).toHaveBeenCalledWith('camiseta de hombre, ancha negro')
+  expect(armario.buscarFotos).toHaveBeenCalledWith('camiseta ancha negro mujer')
+})
+
+test('al añadir otra, ya está marcado para quién era la última', async () => {
+  armario.cargarPrendas.mockResolvedValue([{ ...COMPLETA, para: 'niña' }, VAQUERO])
+  render(<Armario alCombinar={alCombinar} />)
+  await screen.findByText("Levi's 501")
+  pulsar('Añadir prenda')
+  expect(screen.getByLabelText('niña')).toBeChecked()
+})
+
+test('indico para quién es una prenda antigua', async () => {
+  await abrir({ ...COMPLETA, para: undefined })
+  expect(screen.getByLabelText('Para')).toHaveValue('')
+  escribir('Para', 'mujer')
+  pulsar('Guardar')
+  await waitFor(() => expect(armario.corregirPrenda).toHaveBeenCalled())
+  expect(armario.corregirPrenda.mock.calls[0][1].para).toBe('mujer')
 })
 
 test('si el buscador falla, lo dice y se puede guardar sin foto', async () => {
@@ -190,7 +208,7 @@ test('cambio la foto sin perder lo que estaba escribiendo', async () => {
   escribir('Modelo', 'Oxford Solid')
   pulsar('Cambiar foto')
   await elegirFoto(2)
-  expect(armario.buscarFotos).toHaveBeenCalledWith('Alvaro Moreno Oxford Solid blanco')
+  expect(armario.buscarFotos).toHaveBeenCalledWith('camisa Alvaro Moreno Oxford Solid blanco hombre')
   expect(armario.corregirPrenda).not.toHaveBeenCalled()
 
   pulsar('Guardar')

@@ -8,6 +8,7 @@ import {
   COLORES,
   ESTILOS,
   estaPendiente,
+  PUBLICOS,
   TEMPORADAS,
   validarFicha,
 } from './prenda.ts'
@@ -27,6 +28,7 @@ function leer(formulario: HTMLFormElement) {
   const datos = new FormData(formulario)
   const texto = (nombre: string) => String(datos.get(nombre) ?? '')
   return {
+    para: texto('para'),
     marca: texto('marca'),
     modelo: texto('modelo'),
     detalle: texto('detalle'),
@@ -126,6 +128,14 @@ export default function RevisarPrenda({
           </button>
         )}
         <Valoracion inicial={prenda.valoracion} nota={prenda.nota} />
+        <Campo titulo="Para">
+          <select name="para" defaultValue={prenda.para ?? ''} className={CAMPO}>
+            {!prenda.para && <option value="">Sin indicar</option>}
+            {PUBLICOS.map((p) => (
+              <option key={p}>{p}</option>
+            ))}
+          </select>
+        </Campo>
         <Campo titulo="Marca" error={errores.marca}>
           <input name="marca" defaultValue={prenda.marca} maxLength={80} className={CAMPO} />
         </Campo>

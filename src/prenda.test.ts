@@ -15,39 +15,43 @@ const analisis: Analisis = {
   temporadas: ['primavera', 'verano'],
   estilos: ['casual', 'elegante'],
 }
-const CON_MODELO = { marca: "Levi's", modelo: '501', talla: '42', color: 'azul' }
-const SIN_MODELO = { tipo: 'camiseta', talla: 'M', color: 'negro', detalle: 'de hombre, ancha' }
+const COMUN = { para: 'hombre', tipo: 'vaquero', talla: '42', color: 'azul' }
+const CON_MODELO = { ...COMUN, marca: "Levi's", modelo: '501' }
+const SIN_MODELO = { ...COMUN, detalle: 'ancho' }
+const VACIOS = { para: '', tipo: '', talla: '', color: '', marca: '', modelo: '', detalle: '' }
 
-const errores = (datos: Parameters<typeof validarAlta>[0]) => {
-  const r = validarAlta(datos)
+const errores = (datos: object, conModelo = true) => {
+  const r = validarAlta({ ...VACIOS, ...datos }, conModelo)
   return r.ok ? {} : r.errores
 }
 
 describe('alta de una prenda', () => {
-  test('acepta marca, modelo, talla y color, sin espacios de sobra', () => {
-    expect(validarAlta({ ...CON_MODELO, modelo: ' 501 ' })).toEqual({ ok: true, valor: CON_MODELO })
+  test('acepta marca y modelo, sin espacios de sobra ni lo escrito en descripción', () => {
+    expect(validarAlta({ ...VACIOS, ...CON_MODELO, modelo: ' 501 ', detalle: 'x' }, true)).toEqual({ ok: true, valor: CON_MODELO })
   })
 
-  test('sin modelo, acepta tipo, descripción, talla y color', () => {
-    expect(validarAlta(SIN_MODELO)).toEqual({ ok: true, valor: SIN_MODELO })
+  test('sin modelo, acepta la descripción', () => {
+    expect(validarAlta({ ...VACIOS, ...SIN_MODELO }, false)).toEqual({ ok: true, valor: SIN_MODELO })
   })
 
   test('dice todo lo que falta', () => {
-    expect(errores({ marca: ' ', modelo: '', talla: '', color: '' })).toEqual({
+    expect(errores({ marca: ' ' })).toEqual({
+      para: 'Falta para quién es',
+      tipo: 'Falta el tipo de prenda',
       marca: 'Falta la marca',
       modelo: 'Falta el modelo',
       talla: 'Falta la talla',
       color: 'Falta el color',
     })
-    expect(errores({ tipo: '', talla: 'M', color: 'negro' })).toEqual({
-      tipo: 'Falta el tipo de prenda',
+    expect(errores(COMUN, false)).toEqual({
       detalle: 'Falta la descripción',
     })
   })
 
-  test('rechaza un color o un tipo fuera de la lista', () => {
+  test('rechaza lo que está fuera de la lista', () => {
     expect(Object.keys(errores({ ...CON_MODELO, color: 'fosforito' }))).toEqual(['color'])
-    expect(Object.keys(errores({ ...SIN_MODELO, tipo: 'toString' }))).toEqual(['tipo'])
+    expect(Object.keys(errores({ ...CON_MODELO, tipo: 'toString' }))).toEqual(['tipo'])
+    expect(Object.keys(errores({ ...CON_MODELO, para: 'perro' }))).toEqual(['para'])
   })
 })
 
@@ -114,6 +118,11 @@ describe('ficha de una prenda guardada', () => {
     expect(fallos(VACIA)).toEqual(['tipo', 'temporadas', 'estilos'])
   })
 
+  test('una prenda antigua puede seguir sin decir para quién es', () => {
+    const r = validarFicha({ ...FICHA, para: '' }, false)
+    expect(r.ok && r.valor.para).toBe(undefined)
+  })
+
   test('una pendiente se puede corregir y sigue pendiente', () => {
     const r = validarFicha({ ...VACIA, talla: '44' }, true)
     expect(r.ok && r.valor.talla).toBe('44')
@@ -134,7 +143,10 @@ describe('prenda', () => {
     const comun = { talla: 'M', color: 'negro', tipo: 'polo' } as const
 
     expect(textoDeBusqueda({ ...comun, marca: 'Lacoste', modelo: 'L.12.12' })).toBe(
-      'Lacoste L.12.12 negro',
+      'polo Lacoste L.12.12 negro',
+    )
+    expect(textoDeBusqueda({ ...comun, marca: 'Lacoste', modelo: 'L.12.12', para: 'niño' })).toBe(
+      'polo Lacoste L.12.12 negro niño',
     )
     expect(textoDeBusqueda({ ...comun, detalle: 'ancho' })).toBe('polo ancho negro')
     expect(textoDeBusqueda(comun)).toBe('polo negro')

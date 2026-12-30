@@ -1,5 +1,5 @@
 import { llamar } from './llamar.ts'
-import type { Alta, Color, Ficha, Prenda } from './prenda.ts'
+import type { Alta, Color, Ficha, Prenda, Publico } from './prenda.ts'
 import { supabase } from './supabase.ts'
 
 export type PrendaGuardada = Prenda & {
@@ -15,6 +15,7 @@ const fotos = () => supabase.storage.from('fotos')
 type Fila = {
   id: string
   archivada: boolean
+  para: Publico | null
   talla: string
   color: Color
   marca: string | null
@@ -34,7 +35,7 @@ export async function cargarPrendas(): Promise<PrendaGuardada[]> {
   const { data, error } = await supabase
     .from('prendas')
     .select(
-      'id, archivada, talla, color, marca, modelo, detalle, foto_url, imagen, tipo, color_secundario, temporadas, estilos, valoracion, nota',
+      'id, archivada, para, talla, color, marca, modelo, detalle, foto_url, imagen, tipo, color_secundario, temporadas, estilos, valoracion, nota',
     )
     .order('creada', { ascending: false })
     .overrideTypes<Fila[], { merge: false }>()
@@ -45,6 +46,7 @@ export async function cargarPrendas(): Promise<PrendaGuardada[]> {
   return data.map((fila) => ({
     id: fila.id,
     archivada: fila.archivada,
+    para: fila.para ?? undefined,
     talla: fila.talla,
     color: fila.color,
     marca: fila.marca ?? undefined,
@@ -143,6 +145,7 @@ export async function corregirPrenda(
   const { error } = await supabase
     .from('prendas')
     .update({
+      para: ficha.para ?? null,
       talla: ficha.talla,
       color: ficha.color,
       marca: ficha.marca ?? null,

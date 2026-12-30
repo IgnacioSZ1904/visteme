@@ -8,9 +8,15 @@ export const TIPOS = {
   polo: 'arriba',
   jersey: 'arriba',
   sudadera: 'arriba',
+  blusa: 'arriba',
+  top: 'arriba',
+  'camiseta de tirantes': 'arriba',
+  body: 'arriba',
   vaquero: 'abajo',
   pantalón: 'abajo',
+  'pantalón de vestir': 'abajo',
   'pantalón corto': 'abajo',
+  leggings: 'abajo',
   chándal: 'abajo',
   falda: 'abajo',
   vestido: 'cuerpo entero',
@@ -18,14 +24,34 @@ export const TIPOS = {
   chaqueta: 'abrigo',
   americana: 'abrigo',
   abrigo: 'abrigo',
+  cazadora: 'abrigo',
+  plumífero: 'abrigo',
+  parka: 'abrigo',
+  gabardina: 'abrigo',
+  cortavientos: 'abrigo',
+  cárdigan: 'abrigo',
+  chaleco: 'abrigo',
   zapatillas: 'calzado',
   zapatos: 'calzado',
   botas: 'calzado',
   sandalias: 'calzado',
+  mocasines: 'calzado',
+  botines: 'calzado',
+  tacones: 'calzado',
+  bailarinas: 'calzado',
+  chanclas: 'calzado',
   cinturón: 'accesorio',
   gorra: 'accesorio',
   gorro: 'accesorio',
   bufanda: 'accesorio',
+  pañuelo: 'accesorio',
+  guantes: 'accesorio',
+  sombrero: 'accesorio',
+  corbata: 'accesorio',
+  bolso: 'accesorio',
+  mochila: 'accesorio',
+  'gafas de sol': 'accesorio',
+  medias: 'accesorio',
 } as const satisfies Record<string, Zona>
 export type Tipo = keyof typeof TIPOS
 
@@ -55,8 +81,12 @@ export type Temporada = (typeof TEMPORADAS)[number]
 export const ESTILOS = ['casual', 'elegante', 'deporte', 'fiesta'] as const
 export type Estilo = (typeof ESTILOS)[number]
 
-// Lo que introduce el usuario: marca y modelo o, si no los sabe, tipo y descripción.
+export const PUBLICOS = ['hombre', 'mujer', 'niño', 'niña'] as const
+export type Publico = (typeof PUBLICOS)[number]
+
+// Lo que introduce el usuario: para quién es, el tipo y marca y modelo o, si no los sabe, descripción.
 export type Alta = {
+  para?: Publico // Las primeras prendas se guardaron sin él, y también sin tipo.
   talla: string
   color: Color
   marca?: string
@@ -92,38 +122,45 @@ function esColor(valor: unknown): valor is Color {
   return COLORES.includes(valor as Color)
 }
 
+function esPublico(valor: unknown): valor is Publico {
+  return PUBLICOS.includes(valor as Publico)
+}
+
 function esListaDe<T>(valor: unknown, permitidos: readonly T[]): valor is T[] {
   return Array.isArray(valor) && valor.length > 0 && valor.every((v) => permitidos.includes(v))
 }
 
-export function validarAlta(datos: {
-  talla?: string
-  color?: string
-  marca?: string
-  modelo?: string
-  tipo?: string
-  detalle?: string
-}): Resultado<Alta> {
-  const limpio = (texto?: string) => texto?.trim() || undefined
-  const talla = limpio(datos.talla)
-  const marca = limpio(datos.marca)
-  const modelo = limpio(datos.modelo)
-  const detalle = limpio(datos.detalle)
-  const { color, tipo } = datos
+type Textos<T extends string> = { [campo in T]: string }
+type Basicos = Textos<'talla' | 'color' | 'marca' | 'modelo' | 'detalle'>
+
+// Lo obligatorio al añadir y al editar. Con modelo hace falta la marca; sin él, la descripción.
+function faltanBasicos(datos: Basicos, conModelo: boolean): Record<string, string> {
   const errores: Record<string, string> = {}
-
-  if (!talla) errores.talla = 'Falta la talla'
-  if (!esColor(color)) errores.color = 'Falta el color'
-  if (tipo === undefined) {
-    if (!marca) errores.marca = 'Falta la marca'
-    if (!modelo) errores.modelo = 'Falta el modelo'
-  } else if (!esTipo(tipo)) {
-    errores.tipo = 'Falta el tipo de prenda'
+  if (!datos.talla.trim()) errores.talla = 'Falta la talla'
+  if (!esColor(datos.color)) errores.color = 'Falta el color'
+  if (conModelo) {
+    if (!datos.marca.trim()) errores.marca = 'Falta la marca'
+    if (!datos.modelo.trim()) errores.modelo = 'Falta el modelo'
+  } else if (!datos.detalle.trim()) {
+    errores.detalle = 'Falta la descripción'
   }
-  if (tipo !== undefined && !detalle) errores.detalle = 'Falta la descripción'
+  return errores
+}
 
+export function validarAlta(
+  datos: Basicos & Textos<'para' | 'tipo'>,
+  conModelo: boolean,
+): Resultado<Alta> {
+  const { para, tipo, color } = datos
+  const errores = faltanBasicos(datos, conModelo)
+  if (!esPublico(para)) errores.para = 'Falta para quién es'
+  if (!esTipo(tipo)) errores.tipo = 'Falta el tipo de prenda'
   if (Object.keys(errores).length > 0) return { ok: false, errores }
-  return { ok: true, valor: { talla, color, marca, modelo, tipo, detalle } as Alta }
+
+  const texto = conModelo
+    ? { marca: datos.marca.trim(), modelo: datos.modelo.trim() }
+    : { detalle: datos.detalle.trim() }
+  return { ok: true, valor: { para, tipo, talla: datos.talla.trim(), color, ...texto } as Alta }
 }
 
 // Todos los datos de una prenda ya guardada, tal como salen del formulario.
@@ -131,7 +168,9 @@ export type Ficha = Omit<Prenda, 'fotoUrl'>
 
 // Una prenda pendiente se puede corregir sin rellenar a mano lo que completa el LLM.
 export function validarFicha(
-  datos: { [campo in 'talla' | 'color' | 'marca' | 'modelo' | 'tipo' | 'detalle']: string } & {
+  datos: Basicos & {
+    tipo: string
+    para: string
     colorSecundario: string
     temporadas: unknown[]
     estilos: unknown[]
@@ -140,30 +179,33 @@ export function validarFicha(
   },
   pendiente: boolean,
 ): Resultado<Ficha> {
-  const { talla, color, marca, modelo, tipo, detalle, temporadas, estilos } = datos
-  const conModelo = Boolean(marca.trim() || modelo.trim())
-  const alta = validarAlta(
-    conModelo ? { talla, color, marca, modelo } : { talla, color, tipo, detalle },
-  )
+  const { para, tipo, temporadas, estilos } = datos
+  const limpio = (texto?: string) => texto?.trim() || undefined
+  const conModelo = Boolean(datos.marca.trim() || datos.modelo.trim())
+  const faltan = faltanBasicos(datos, conModelo)
+  if (!conModelo && !esTipo(tipo)) faltan.tipo = 'Falta el tipo de prenda'
   const sigueSinCompletar = pendiente && temporadas.length === 0 && estilos.length === 0
   const analisis = sigueSinCompletar
     ? { ok: true as const, valor: { tipo: esTipo(tipo) ? tipo : undefined } }
     : validarAnalisis({ tipo, temporadas, estilos })
 
-  if (!alta.ok || !analisis.ok) {
-    const errores = { ...(alta.ok ? {} : alta.errores), ...(analisis.ok ? {} : analisis.errores) }
-    return { ok: false, errores }
-  }
+  const errores = { ...faltan, ...(analisis.ok ? {} : analisis.errores) }
+  if (!analisis.ok || Object.keys(errores).length > 0) return { ok: false, errores }
+
   const valoracion = [1, 2, 3, 4, 5].find((n) => String(n) === datos.valoracion)
   return {
     ok: true,
     valor: {
-      ...alta.valor,
       ...analisis.valor,
-      detalle: detalle.trim() || undefined,
+      para: esPublico(para) ? para : undefined,
+      talla: datos.talla.trim(),
+      color: datos.color as Color,
+      marca: limpio(datos.marca),
+      modelo: limpio(datos.modelo),
+      detalle: limpio(datos.detalle),
       colorSecundario: esColor(datos.colorSecundario) ? datos.colorSecundario : undefined,
       valoracion,
-      nota: valoracion ? datos.nota?.trim() || undefined : undefined,
+      nota: valoracion ? limpio(datos.nota) : undefined,
     },
   }
 }
@@ -181,12 +223,12 @@ export function validarAnalisis(datos: unknown): Resultado<Analisis> {
 }
 
 // Lo que hace falta para buscar la foto de una prenda.
-export type Busqueda = Pick<Prenda, 'marca' | 'modelo' | 'tipo' | 'detalle' | 'color'>
+export type Busqueda = Pick<Prenda, 'para' | 'marca' | 'modelo' | 'tipo' | 'detalle' | 'color'>
 
-// El texto con el que se busca su foto: marca y modelo o, si no se saben, la descripción.
-export function textoDeBusqueda({ marca, modelo, tipo, detalle, color }: Busqueda): string {
-  const partes = marca && modelo ? [marca, modelo] : [tipo ?? modelo, detalle]
-  return [...partes, color].filter(Boolean).join(' ')
+// El texto con el que se busca su foto, con marca y modelo o, si no se saben, la descripción.
+export function textoDeBusqueda({ para, marca, modelo, tipo, detalle, color }: Busqueda): string {
+  const partes = marca && modelo ? [tipo, marca, modelo] : [tipo ?? modelo, detalle]
+  return [...partes, color, para].filter(Boolean).join(' ')
 }
 
 // Le faltan los datos que completa el LLM.

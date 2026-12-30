@@ -134,6 +134,10 @@ test.each([
   ['sin talla', "insert into prendas (tipo, color) values ('polo', 'azul')"],
   ['con la talla en blanco', "insert into prendas (talla, tipo, color) values (' ', 'polo', 'azul')"],
   ['sin color', "insert into prendas (talla, tipo) values ('M', 'polo')"],
+  [
+    'para alguien que no existe',
+    "insert into prendas (talla, tipo, color, para) values ('M', 'polo', 'azul', 'perro')",
+  ],
   ['sin modelo ni tipo', "insert into prendas (talla, color) values ('M', 'azul')"],
   ['con una foto sin https', "update prendas set foto_url = 'javascript:alert(1)'"],
   ['con la imagen de otro', `update prendas set imagen = '${LUIS}/1.webp'`],

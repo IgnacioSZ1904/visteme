@@ -2,17 +2,21 @@ import { type FormEvent, useState } from 'react'
 import Campo from './Campo.tsx'
 import ElegirFoto from './ElegirFoto.tsx'
 import { BOTON, CAMPO, ENLACE, ERROR } from './estilos.ts'
-import { type Alta, COLORES, validarAlta } from './prenda.ts'
+import { type Alta, COLORES, PUBLICOS, type Publico, validarAlta } from './prenda.ts'
 import { guardarPrenda } from './prendas.ts'
 import SelectorTipo from './SelectorTipo.tsx'
 
-type Props = { alGuardar: (id: string) => void; alCancelar: () => void }
+type Props = {
+  paraInicial?: Publico
+  alGuardar: (id: string) => void
+  alCancelar: () => void
+}
 
-const VACIO = { marca: '', modelo: '', talla: '', color: '', tipo: '', detalle: '' }
+const VACIO = { para: '', marca: '', modelo: '', talla: '', color: '', tipo: '', detalle: '' }
 
-export default function NuevaPrenda({ alGuardar, alCancelar }: Props) {
+export default function NuevaPrenda({ paraInicial, alGuardar, alCancelar }: Props) {
   const [conModelo, setConModelo] = useState(true)
-  const [datos, setDatos] = useState(VACIO)
+  const [datos, setDatos] = useState({ ...VACIO, para: paraInicial ?? '' })
   const [alta, setAlta] = useState<Alta>() // Con datos válidos, a falta de elegir la foto.
   const [errores, setErrores] = useState<Record<string, string>>({})
   const [guardando, setGuardando] = useState(false)
@@ -38,10 +42,7 @@ export default function NuevaPrenda({ alGuardar, alCancelar }: Props) {
 
   function enviar(evento: FormEvent) {
     evento.preventDefault()
-    const { marca, modelo, talla, color, tipo, detalle } = datos
-    const resultado = validarAlta(
-      conModelo ? { marca, modelo, talla, color } : { tipo, detalle, talla, color },
-    )
+    const resultado = validarAlta(datos, conModelo)
     setErrores(resultado.ok ? {} : resultado.errores)
     if (resultado.ok) setAlta(resultado.valor)
   }
@@ -76,6 +77,35 @@ export default function NuevaPrenda({ alGuardar, alCancelar }: Props) {
   return (
     <form onSubmit={enviar} noValidate className="flex w-full max-w-sm flex-col gap-4 text-left">
       <h2 className="text-xl font-semibold">Añadir una prenda</h2>
+      <fieldset>
+        <legend>¿Para quién es?</legend>
+        <div className="mt-1 grid grid-cols-4 gap-2">
+          {PUBLICOS.map((publico) => (
+            <label
+              key={publico}
+              className={`rounded-full border py-2 text-center text-sm first-letter:uppercase has-focus-visible:outline-2 ${
+                datos.para === publico
+                  ? 'border-stone-900 bg-stone-900 text-white'
+                  : 'border-stone-300 bg-white'
+              }`}
+            >
+              <input
+                type="radio"
+                name="para"
+                value={publico}
+                checked={datos.para === publico}
+                onChange={() => setDatos({ ...datos, para: publico })}
+                className="sr-only"
+              />
+              {publico}
+            </label>
+          ))}
+        </div>
+        {errores.para && <p className={ERROR}>{errores.para}</p>}
+      </fieldset>
+      <Campo titulo="Tipo" error={errores.tipo}>
+        <SelectorTipo {...campo('tipo')} vacio="Elige el tipo" />
+      </Campo>
       {conModelo ? (
         <>
           <Campo titulo="Marca" error={errores.marca}>
@@ -86,18 +116,9 @@ export default function NuevaPrenda({ alGuardar, alCancelar }: Props) {
           </Campo>
         </>
       ) : (
-        <>
-          <Campo titulo="Tipo" error={errores.tipo}>
-            <SelectorTipo {...campo('tipo')} vacio="Elige el tipo" />
-          </Campo>
-          <Campo titulo="Descripción" error={errores.detalle}>
-            <input
-              {...campo('detalle')}
-              maxLength={200}
-              placeholder="De hombre, ancha, cuello alto…"
-            />
-          </Campo>
-        </>
+        <Campo titulo="Descripción" error={errores.detalle}>
+          <input {...campo('detalle')} maxLength={200} placeholder="Ancha, cuello alto…" />
+        </Campo>
       )}
       <Campo titulo="Talla" error={errores.talla}>
         <input {...campo('talla')} />

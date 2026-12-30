@@ -1,5 +1,5 @@
 import { PROPUESTAS } from '../src/outfit.js'
-import { ESTILOS, TEMPORADAS, type Temporada, type Tipo, TIPOS } from '../src/prenda.js'
+import { ESTILOS, TEMPORADAS, type Temporada, type Tipo, TIPOS, type Zona } from '../src/prenda.js'
 
 // Todo lo que depende del proveedor del LLM está en este archivo.
 const URL_GROQ = 'https://api.groq.com/openai/v1/chat/completions'
@@ -74,19 +74,25 @@ const ESQUEMA_OUTFITS = {
   additionalProperties: false,
 }
 
+const deZona = (zona: Zona) =>
+  Object.entries(TIPOS)
+    .filter(([, z]) => z === zona)
+    .map(([tipo]) => tipo)
+    .join(', ')
+
 const INSTRUCCIONES_OUTFITS = `Eres estilista. Con la ropa de una persona que vive en España, propones qué ponerse hoy.
 Recibes la fecha, la estación, su plan, sus gustos y sus prendas, una por línea:
 número | tipo | color | marca, modelo o descripción | temporadas | estilos | cómo le queda, de 1 a 5, y por qué
 Propón ${PROPUESTAS} outfits distintos siempre que la ropa lo permita. Si no, menos.
 Cada outfit lleva:
-- una prenda de arriba (camiseta, camisa, polo, jersey, sudadera) y una de abajo (vaquero, pantalón, pantalón corto, chándal, falda); o bien un vestido o un mono, sin nada más de arriba ni de abajo;
-- un calzado (zapatillas, zapatos, botas, sandalias), si tiene alguno;
-- un abrigo, chaqueta o americana como mucho, si la estación o el plan lo piden;
-- accesorios solo si aportan algo.
+- una prenda de arriba (${deZona('arriba')}) y una de abajo (${deZona('abajo')}); o bien una de cuerpo entero (${deZona('cuerpo entero')}), sin nada más de arriba ni de abajo;
+- un calzado (${deZona('calzado')}), si tiene alguno;
+- como mucho una prenda de abrigo (${deZona('abrigo')}), si la estación o el plan lo piden;
+- accesorios (${deZona('accesorio')}) solo si aportan algo.
 Si te dan una prenda fijada, va en todos los outfits, aunque no sea de la estación, no encaje con el plan o le quede mal. Elige el resto para compensarlo y explícalo en el motivo.
 Para elegir:
 - Usa prendas cuyas temporadas incluyan la estación. Coge una de otra solo si falta algo para completar el conjunto, y que sea de la estación más cercana.
-- Que abrigue lo que toca en la estación. En invierno, nada de sandalias ni pantalón corto, salvo para hacer deporte.
+- Que abrigue lo que toca en la estación. En invierno, nada de sandalias, chanclas ni pantalón corto, salvo para hacer deporte.
 - Que encaje con el plan. Si no hay plan, para el día a día.
 - Que los colores combinen: como mucho uno o dos llamativos, y el resto neutros.
 - No mezcles ropa de deporte con ropa elegante.

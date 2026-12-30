@@ -69,6 +69,7 @@ export default function Armario({ alCombinar }: Props) {
   if (vista.nombre === 'nueva') {
     return (
       <NuevaPrenda
+        paraInicial={prendas?.[0]?.para} // Como la última que añadió.
         alCancelar={() => setVista({ nombre: 'lista' })}
         alGuardar={async (id) => {
           setVista({ nombre: 'lista' })
