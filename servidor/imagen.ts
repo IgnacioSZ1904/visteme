@@ -47,6 +47,7 @@ async function aWebp(datos: Uint8Array): Promise<Buffer> {
   if (!FORMATOS.includes(format)) throw new Error(`Formato no permitido: ${format}`)
   return imagen
     .rotate()
+    .trim() // Sin los márgenes lisos, para que las prendas salgan a tamaños parecidos.
     .resize(LADO, LADO, { fit: 'inside', withoutEnlargement: true })
     .webp({ quality: 80 })
     .toBuffer()

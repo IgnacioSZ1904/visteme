@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import ElegirPrenda from './ElegirPrenda.tsx'
 import { BOTON, ENLACE, ERROR } from './estilos.ts'
+import ImagenOutfit from './ImagenOutfit.tsx'
 import ImagenPrenda from './ImagenPrenda.tsx'
 import { compatibles, type Plan, queFalta } from './outfit.ts'
 import { pedirOutfits, recordarOutfits, ultimosOutfits } from './outfits.ts'
 import { ESTILOS, estaPendiente } from './prenda.ts'
 import { cargarPrendas, type PrendaGuardada } from './prendas.ts'
-import TarjetaPrenda from './TarjetaPrenda.tsx'
 
 type Props = {
   usuario: string
@@ -22,6 +22,14 @@ export default function Outfits({ usuario, idFija, alFijar }: Props) {
   const [eligiendo, setEligiendo] = useState(false)
   const [pidiendo, setPidiendo] = useState(false)
   const [error, setError] = useState('')
+  const seccion = useRef<HTMLElement>(null)
+  const recienPedidos = useRef(false)
+
+  // Al llegar las propuestas, que se vean enteras.
+  useEffect(() => {
+    if (recienPedidos.current) seccion.current?.scrollIntoView({ block: 'nearest' })
+    recienPedidos.current = false
+  }, [outfits])
 
   useEffect(() => {
     cargarPrendas().then(setPrendas, (e) => {
@@ -47,6 +55,7 @@ export default function Outfits({ usuario, idFija, alFijar }: Props) {
     setPidiendo(false)
     if (r.error !== undefined) return setError(r.error)
     recordarOutfits(usuario, r.datos.outfits)
+    recienPedidos.current = true
     setOutfits(r.datos.outfits)
     setActual(0)
   }
@@ -157,14 +166,8 @@ export default function Outfits({ usuario, idFija, alFijar }: Props) {
         </p>
       )}
       {visible && !pidiendo && (
-        <section aria-label="Outfit" className="flex flex-col gap-4">
-          <ul className="grid grid-cols-2 gap-3 text-left">
-            {visible.prendas.map((prenda) => (
-              <li key={prenda.id} className="min-w-0 rounded-xl bg-white p-2 shadow-sm">
-                <TarjetaPrenda prenda={prenda} />
-              </li>
-            ))}
-          </ul>
+        <section ref={seccion} aria-label="Outfit" className="flex scroll-mb-24 flex-col gap-4">
+          <ImagenOutfit key={visible.prendas.map((p) => p.id).join()} prendas={visible.prendas} />
           <p className="text-left">{visible.motivo}</p>
           {visibles.length > 1 && (
             <button

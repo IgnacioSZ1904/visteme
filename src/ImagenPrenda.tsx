@@ -4,10 +4,11 @@ import type { PrendaGuardada } from './prendas.ts'
 type Props = {
   prenda: Pick<PrendaGuardada, 'vista' | 'fotoUrl' | 'tipo' | 'modelo'>
   className: string
+  sinFoto?: string // Lo que pone si no hay ninguna que se pueda ver.
 }
 
 // La imagen guardada, la de la tienda o, si no se puede ver ninguna, un hueco que lo dice.
-export default function ImagenPrenda({ prenda, className }: Props) {
+export default function ImagenPrenda({ prenda, className, sinFoto = 'Sin foto' }: Props) {
   const [rotas, setRotas] = useState<string[]>([])
   const foto = [prenda.vista, prenda.fotoUrl].find((f) => f && !rotas.includes(f))
 
@@ -16,7 +17,7 @@ export default function ImagenPrenda({ prenda, className }: Props) {
       <div
         className={`flex items-center justify-center bg-stone-100 text-sm text-stone-500 ${className}`}
       >
-        Sin foto
+        {sinFoto}
       </div>
     )
   }

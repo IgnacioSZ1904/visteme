@@ -51,6 +51,18 @@ test('copia la foto reducida en la carpeta de la persona', async () => {
   expect(await sharp(datos).metadata()).toMatchObject({ format: 'webp', width: 800, height: 600 })
 })
 
+test('quita los márgenes vacíos de la foto', async () => {
+  const conMargen = await sharp({
+    create: { width: 600, height: 500, channels: 3, background: '#fff' },
+  })
+    .composite([{ input: await crear(100, 200).png().toBuffer(), left: 300, top: 50 }])
+    .png()
+    .toBuffer()
+  tienda.mockResolvedValue(new Response(new Uint8Array(conMargen)))
+  await guardar()
+  expect(await sharp(upload.mock.calls[0][1]).metadata()).toMatchObject({ width: 100, height: 200 })
+})
+
 test.each([
   'http://tienda.es/1.jpg',
   'https://127.0.0.1/1.jpg',

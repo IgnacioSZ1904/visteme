@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import Outfits from './Outfits.tsx'
@@ -40,6 +40,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   localStorage.clear()
   window.scrollTo = vi.fn()
+  Element.prototype.scrollIntoView = vi.fn()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   cargarPrendas.mockResolvedValue(ARMARIO)
   llamar.mockResolvedValue({ datos: { outfits: DOS } })
@@ -51,8 +52,11 @@ test('pido con un plan y paso de uno a otro sin volver a pedir', async () => {
   pulsar('elegante')
   pulsar('¿Qué me pongo?')
   expect(await screen.findByText('Azul con azul.')).toBeInTheDocument()
+  expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1)
   expect(llamar).toHaveBeenCalledWith('/api/outfits', { plan: 'elegante' }, expect.anything())
-  expect(screen.getAllByRole('listitem')).toHaveLength(2)
+  const imagen = within(screen.getByRole('region', { name: 'Outfit' }))
+  expect(imagen.getByRole('button', { name: /camisa/ })).toBeInTheDocument()
+  expect(imagen.getByRole('button', { name: /vaquero/ })).toBeInTheDocument()
 
   pulsar('Otro (1 de 2)')
   expect(screen.getByText('Más fresco.')).toBeInTheDocument()
