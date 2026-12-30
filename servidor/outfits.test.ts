@@ -127,6 +127,19 @@ test('el LLM recibe el plan, los gustos y cómo queda cada prenda, sin nombre ni
   expect(groq.mock.calls[0][1].body).not.toMatch(/ana@correo|"Ana"/)
 })
 
+test.each([
+  ['2026-02-28T12:00:00Z', '28 de febrero', 'invierno'],
+  ['2026-02-28T23:30:00Z', '1 de marzo', 'primavera'],
+  ['2026-08-15T12:00:00Z', '15 de agosto', 'verano'],
+  ['2026-11-30T12:00:00Z', '30 de noviembre', 'otoño'],
+  ['2026-12-01T12:00:00Z', '1 de diciembre', 'invierno'],
+])('con fecha %s en España es %s, %s', async (ahora, fecha, estacion) => {
+  vi.setSystemTime(ahora)
+  await pedir()
+  vi.useRealTimers()
+  expect(enviado().messages.at(-1).content).toContain(`Fecha: ${fecha}\nEstación: ${estacion}\n`)
+})
+
 test('descarta los conjuntos inventados, incompletos o repetidos', async () => {
   responder([9, 3, 4], [0, 3, 4], [1, 2, 3, 4], [1, 3], [1, 3, 4], [4, 3, 1])
   const { outfits } = await (await pedir()).json()
