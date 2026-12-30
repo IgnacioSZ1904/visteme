@@ -3,8 +3,12 @@ import { useState } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import Outfits from './Outfits.tsx'
 
-const { cargarPrendas, llamar } = vi.hoisted(() => ({ cargarPrendas: vi.fn(), llamar: vi.fn() }))
-vi.mock('./prendas.ts', () => ({ cargarPrendas }))
+const { cargarPrendas, marcarUso, llamar } = vi.hoisted(() => ({
+  cargarPrendas: vi.fn(),
+  marcarUso: vi.fn(),
+  llamar: vi.fn(),
+}))
+vi.mock('./prendas.ts', () => ({ cargarPrendas, marcarUso }))
 vi.mock('./llamar.ts', () => ({ llamar }))
 
 const prenda = (id: string, tipo: string, mas = {}) => ({
@@ -16,6 +20,7 @@ const prenda = (id: string, tipo: string, mas = {}) => ({
   archivada: false,
   temporadas: ['verano'],
   estilos: ['casual'],
+  usos: [],
   ...mas,
 })
 const ARMARIO = [prenda('c1', 'camisa'), prenda('c2', 'polo'), prenda('v', 'vaquero')]
@@ -141,4 +146,40 @@ test('si no hay con qué combinarla, lo dice y no deja pedir', async () => {
   expect(screen.getByRole('button', { name: '¿Qué me pongo?' })).toBeDisabled()
   pulsar('Quitar')
   expect(screen.getByRole('button', { name: '¿Qué me pongo?' })).toBeEnabled()
+})
+
+const haceDias = (n: number) => new Date(Date.now() - n * 864e5).toLocaleDateString('sv-SE')
+
+test('avisa si repito, lo apunto para hoy y lo deshago', async () => {
+  localStorage.setItem('outfits-ana', JSON.stringify(DOS))
+  cargarPrendas.mockResolvedValue([
+    prenda('c1', 'camisa', { usos: [haceDias(2)] }),
+    ARMARIO[1],
+    prenda('v', 'vaquero', { usos: [haceDias(1)] }),
+  ])
+  await abrir()
+  expect(screen.getByText('Llevaste la camisa hace 2 días.')).toBeInTheDocument()
+
+  pulsar('Me lo pongo hoy')
+  expect(await screen.findByText(/Apuntado para hoy/)).toBeInTheDocument()
+  expect(marcarUso).toHaveBeenCalledWith(['c1', 'v'], haceDias(0), true)
+  expect(screen.queryByText(/Llevaste/)).not.toBeInTheDocument()
+
+  pulsar('Otro (1 de 2)')
+  expect(screen.queryByText(/Llevaste/)).not.toBeInTheDocument() // El vaquero no cuenta.
+  expect(screen.getByRole('button', { name: 'Me lo pongo hoy' })).toBeInTheDocument()
+
+  pulsar('Otro (2 de 2)')
+  pulsar('Deshacer')
+  expect(await screen.findByRole('button', { name: 'Me lo pongo hoy' })).toBeInTheDocument()
+  expect(marcarUso).toHaveBeenLastCalledWith(['c1', 'v'], haceDias(0), false)
+})
+
+test('si no se puede apuntar, lo dice', async () => {
+  localStorage.setItem('outfits-ana', JSON.stringify(DOS))
+  marcarUso.mockRejectedValue(new Error('sin red'))
+  await abrir()
+  pulsar('Me lo pongo hoy')
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido apuntar')
+  expect(screen.getByRole('button', { name: 'Me lo pongo hoy' })).toBeEnabled()
 })

@@ -3,6 +3,7 @@ import Campo from './Campo.tsx'
 import ElegirFoto from './ElegirFoto.tsx'
 import { BOTON, CAMPO, ENLACE, ERROR } from './estilos.ts'
 import ImagenPrenda from './ImagenPrenda.tsx'
+import MeLoPongo from './MeLoPongo.tsx'
 import {
   type Busqueda,
   COLORES,
@@ -16,6 +17,7 @@ import { archivarPrenda, borrarPrenda, corregirPrenda, type PrendaGuardada } fro
 import Recortar from './Recortar.tsx'
 import { type Foto, SinRecorte } from './recorte.ts'
 import SelectorTipo from './SelectorTipo.tsx'
+import { haceCuanto, hoy, ultimoUso } from './uso.ts'
 import Valoracion from './Valoracion.tsx'
 import VistaRecorte from './VistaRecorte.tsx'
 
@@ -23,6 +25,7 @@ type Props = {
   prenda: PrendaGuardada
   recienAnadida: boolean
   alCombinar: () => void
+  alApuntar: (cambiada: PrendaGuardada) => void
   alTerminar: () => void
   alVolver: () => void
 }
@@ -50,6 +53,7 @@ export default function RevisarPrenda({
   prenda,
   recienAnadida,
   alCombinar,
+  alApuntar,
   alTerminar,
   alVolver,
 }: Props) {
@@ -86,6 +90,9 @@ export default function RevisarPrenda({
       'No se ha podido guardar. Inténtalo de nuevo.',
     )
   }
+
+  const ultimo = ultimoUso(prenda)
+  const veces = prenda.usos.length
 
   // Primero la original, que puede tener más que la guardada.
   const recortables = foto ? [foto.url] : [prenda.fotoUrl, prenda.vista].filter((f) => f !== undefined)
@@ -163,6 +170,16 @@ export default function RevisarPrenda({
           >
             Combinar
           </button>
+        )}
+        {!recienAnadida && !prenda.archivada && (
+          <MeLoPongo prendas={[prenda]} alCambiar={([cambiada]) => alApuntar(cambiada)} />
+        )}
+        {!recienAnadida && (
+          <p className="text-center text-stone-600">
+            {ultimo
+              ? `Último uso: ${haceCuanto(ultimo, hoy())} · ${veces} ${veces === 1 ? 'vez' : 'veces'}`
+              : 'Todavía no te la has puesto.'}
+          </p>
         )}
         <Valoracion inicial={prenda.valoracion} nota={prenda.nota} />
         <Campo titulo="Para">

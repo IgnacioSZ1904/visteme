@@ -1,5 +1,6 @@
 import { PROPUESTAS } from '../src/outfit.js'
 import { ESTILOS, TEMPORADAS, type Temporada, type Tipo, TIPOS, type Zona } from '../src/prenda.js'
+import { DIAS_AVISO, haceCuanto, hoy, ultimoUso } from '../src/uso.js'
 
 // Todo lo que depende del proveedor del LLM está en este archivo.
 const URL_GROQ = 'https://api.groq.com/openai/v1/chat/completions'
@@ -82,7 +83,7 @@ const deZona = (zona: Zona) =>
 
 const INSTRUCCIONES_OUTFITS = `Eres estilista. Con la ropa de una persona que vive en España, propones qué ponerse hoy.
 Recibes la fecha, la estación, su plan, sus gustos y sus prendas, una por línea:
-número | tipo | color | marca, modelo o descripción | temporadas | estilos | cómo le queda, de 1 a 5, y por qué
+número | tipo | color | marca, modelo o descripción | temporadas | estilos | cómo le queda, de 1 a 5, y por qué | última vez que se la puso
 Propón ${PROPUESTAS} outfits distintos siempre que la ropa lo permita. Si no, menos.
 Cada outfit lleva:
 - una prenda de arriba (${deZona('arriba')}) y una de abajo (${deZona('abajo')}); o bien una de cuerpo entero (${deZona('cuerpo entero')}), sin nada más de arriba ni de abajo;
@@ -96,6 +97,7 @@ Para elegir:
 - Que encaje con el plan. Si no hay plan, para el día a día.
 - Que los colores combinen: como mucho uno o dos llamativos, y el resto neutros.
 - No mezcles ropa de deporte con ropa elegante.
+- Procura no repetir una prenda de arriba o de cuerpo entero que se haya puesto en los últimos ${DIAS_AVISO} días. Hazlo solo si no hay otra que funcione. El resto se puede repetir.
 - Ten en cuenta cómo le queda cada prenda y por qué. Decide tú si una mal valorada merece la pena.
 - Ten en cuenta su altura y si le gusta la ropa ajustada, normal o ancha.
 En prendas, pon solo números de la lista. En motivo, explica en una o dos frases cortas por qué funciona, hablándole de tú, sin números de prenda ni mencionar su altura.`
@@ -111,11 +113,15 @@ export type PrendaElegible = {
   estilos: string[]
   valoracion: number | null
   nota: string | null
+  usos: { dia: string }[]
 }
+
+const ESPANA = 'Europe/Madrid'
 
 type Gustos = { plan?: string; altura?: number | null; ajuste?: string | null; fijada?: number }
 
 function enUnaLinea(p: PrendaElegible, i: number): string {
+  const ultimo = ultimoUso({ usos: p.usos.map((uso) => uso.dia) })
   const juntar = (partes: unknown[], union: string) => partes.filter(Boolean).join(union)
   return [
     i + 1,
@@ -125,6 +131,7 @@ function enUnaLinea(p: PrendaElegible, i: number): string {
     p.temporadas.length === TEMPORADAS.length ? 'todas' : p.temporadas.join(', '),
     p.estilos.join(', '),
     p.valoracion ? juntar([p.valoracion, p.nota], ': ') : 'sin valorar',
+    ultimo ? haceCuanto(ultimo, hoy(ESPANA)) : 'sin usar',
   ].join(' | ')
 }
 
@@ -137,9 +144,9 @@ export function proponerOutfits(
   { plan, altura, ajuste, fijada }: Gustos,
   clave: string,
 ): Promise<Respuesta> {
-  const hoy = new Date()
+  const ahora = new Date()
   const enEspana = (formato: Intl.DateTimeFormatOptions) =>
-    hoy.toLocaleDateString('es-ES', { ...formato, timeZone: 'Europe/Madrid' })
+    ahora.toLocaleDateString('es-ES', { ...formato, timeZone: ESPANA })
   const datos = [
     `Fecha: ${enEspana({ day: 'numeric', month: 'long' })}`,
     `Estación: ${estacionDe(Number(enEspana({ month: 'numeric' })))}`,

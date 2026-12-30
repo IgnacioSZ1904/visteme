@@ -10,6 +10,7 @@ const prenda = (tipo: Tipo, mas: Partial<PrendaGuardada> = {}): PrendaGuardada =
   talla: 'M',
   color: 'azul',
   archivada: false,
+  usos: [],
   fotoUrl: `https://tienda.es/${tipo}.jpg`,
   ...mas,
 })

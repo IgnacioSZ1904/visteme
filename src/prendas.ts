@@ -6,6 +6,7 @@ import { supabase } from './supabase.ts'
 export type PrendaGuardada = Prenda & {
   id: string
   archivada: boolean
+  usos: string[] // Los días que se la ha puesto.
   imagen?: string // Dónde está guardada.
   vista?: string // El enlace para verla.
 }
@@ -30,13 +31,14 @@ type Fila = {
   estilos: Prenda['estilos'] | null
   valoracion: number | null
   nota: string | null
+  usos: { dia: string }[]
 }
 
 export async function cargarPrendas(): Promise<PrendaGuardada[]> {
   const { data, error } = await supabase
     .from('prendas')
     .select(
-      'id, archivada, para, talla, color, marca, modelo, detalle, foto_url, imagen, tipo, color_secundario, temporadas, estilos, valoracion, nota',
+      'id, archivada, para, talla, color, marca, modelo, detalle, foto_url, imagen, tipo, color_secundario, temporadas, estilos, valoracion, nota, usos(dia)',
     )
     .order('creada', { ascending: false })
     .overrideTypes<Fila[], { merge: false }>()
@@ -62,6 +64,7 @@ export async function cargarPrendas(): Promise<PrendaGuardada[]> {
     estilos: fila.estilos ?? undefined,
     valoracion: fila.valoracion ?? undefined,
     nota: fila.nota ?? undefined,
+    usos: fila.usos.map((uso) => uso.dia),
   }))
 }
 
@@ -121,6 +124,17 @@ export async function borrarPrenda({ id, imagen }: PrendaGuardada): Promise<void
   const { error } = await supabase.from('prendas').delete().eq('id', id)
   if (error) throw error
   await borrarImagen(imagen)
+}
+
+export async function marcarUso(ids: string[], dia: string, puesta: boolean): Promise<void> {
+  const usos = supabase.from('usos')
+  const { error } = puesta
+    ? await usos.upsert(
+        ids.map((prenda) => ({ prenda, dia })),
+        { ignoreDuplicates: true }, // Alguna puede estar ya apuntada desde su ficha.
+      )
+    : await usos.delete().eq('dia', dia).in('prenda', ids)
+  if (error) throw error
 }
 
 export function buscarFotos(consulta: string) {

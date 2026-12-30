@@ -23,7 +23,7 @@ export async function outfits(request: Request): Promise<Response> {
     persona.cliente
       .from('prendas')
       .select(
-        'id, tipo, color, color_secundario, marca, modelo, detalle, temporadas, estilos, valoracion, nota',
+        'id, tipo, color, color_secundario, marca, modelo, detalle, temporadas, estilos, valoracion, nota, usos(dia)',
       )
       .eq('archivada', false)
       .not('temporadas', 'is', null)

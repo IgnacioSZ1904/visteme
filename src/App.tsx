@@ -38,6 +38,7 @@ export default function App() {
           {/* Se esconde en vez de quitarse, para no perder lo que se esté añadiendo. */}
           <div className={seccion === 'Armario' ? 'contents' : 'hidden'}>
             <Armario
+              activo={seccion === 'Armario'}
               alCombinar={(id) => {
                 setFija(id)
                 ir('Outfits')

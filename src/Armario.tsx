@@ -13,9 +13,12 @@ type Vista =
   | { nombre: 'nueva' }
   | { nombre: 'prenda'; id: string; recienAnadida: boolean }
 
-type Props = { alCombinar: (id: string) => void }
+type Props = {
+  activo: boolean // Si se está viendo.
+  alCombinar: (id: string) => void
+}
 
-export default function Armario({ alCombinar }: Props) {
+export default function Armario({ activo, alCombinar }: Props) {
   const [prendas, setPrendas] = useState<PrendaGuardada[]>()
   const [vista, setVista] = useState<Vista>({ nombre: 'lista' })
   const [archivadas, setArchivadas] = useState(false)
@@ -39,9 +42,10 @@ export default function Armario({ alCombinar }: Props) {
     setError('No se ha podido cargar el armario.')
   }
 
+  // Cada vez que se entra, porque en Outfits se apunta lo que se pone.
   useEffect(() => {
-    cargarPrendas().then(setPrendas, avisarDeCarga)
-  }, [])
+    if (activo) cargarPrendas().then(setPrendas, avisarDeCarga)
+  }, [activo])
 
   async function cargar() {
     try {
@@ -88,6 +92,9 @@ export default function Armario({ alCombinar }: Props) {
         prenda={abierta}
         recienAnadida={vista.recienAnadida}
         alCombinar={() => alCombinar(abierta.id)}
+        alApuntar={(cambiada) =>
+          setPrendas((todas) => todas?.map((p) => (p.id === cambiada.id ? cambiada : p)))
+        }
         alVolver={() => setVista({ nombre: 'lista' })}
         alTerminar={async () => {
           setError('')

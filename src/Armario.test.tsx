@@ -11,13 +11,14 @@ const armario = vi.hoisted(() => ({
   borrarPrenda: vi.fn(),
   analizarPrenda: vi.fn(),
   corregirPrenda: vi.fn(),
+  marcarUso: vi.fn(),
 }))
 vi.mock('./prendas.ts', () => armario)
 
 const alCombinar = vi.fn()
 const FOTO = 'https://tienda.es/1.jpg'
 const ALTA = { para: 'hombre', tipo: 'camisa', marca: 'Alvaro Moreno', modelo: 'Oxford', talla: 'M', color: 'blanco' }
-const PENDIENTE = { id: 'p1', archivada: false, ...ALTA, fotoUrl: FOTO }
+const PENDIENTE = { id: 'p1', archivada: false, usos: [], ...ALTA, fotoUrl: FOTO }
 const COMPLETA = { ...PENDIENTE, temporadas: ['verano'], estilos: ['elegante'] }
 
 const boton = (name: string) => screen.getByRole('button', { name })
@@ -53,7 +54,7 @@ function arrastrar(parte: string, x: number, y: number) {
 }
 
 async function anadir() {
-  render(<Armario alCombinar={alCombinar} />)
+  render(<Armario activo alCombinar={alCombinar} />)
   await screen.findByText('Tu armario está vacío.')
   pulsar('Añadir prenda')
 }
@@ -125,7 +126,7 @@ test('sin modelo: busca la foto por la descripción y la guardo', async () => {
 
 test('al añadir otra, ya está marcado para quién era la última', async () => {
   armario.cargarPrendas.mockResolvedValue([{ ...COMPLETA, para: 'niña' }, VAQUERO])
-  render(<Armario alCombinar={alCombinar} />)
+  render(<Armario activo alCombinar={alCombinar} />)
   await screen.findByText("Levi's 501")
   pulsar('Añadir prenda')
   expect(screen.getByLabelText('niña')).toBeChecked()
@@ -175,13 +176,13 @@ const VAQUERO = {
 
 async function abrir(...prendas: object[]) {
   armario.cargarPrendas.mockResolvedValue(prendas)
-  render(<Armario alCombinar={alCombinar} />)
+  render(<Armario activo alCombinar={alCombinar} />)
   fireEvent.click(await screen.findByRole('button', { name: /^camisa/ }))
 }
 
 test('filtra por zona y por texto, y quita los filtros de una vez', async () => {
   armario.cargarPrendas.mockResolvedValue([COMPLETA, VAQUERO])
-  render(<Armario alCombinar={alCombinar} />)
+  render(<Armario activo alCombinar={alCombinar} />)
   await screen.findByText("Levi's 501")
 
   pulsar('abajo')
@@ -236,7 +237,7 @@ test('cambio la foto sin perder lo que estaba escribiendo', async () => {
 
 test('si la foto deja de verse, lo dice', async () => {
   armario.cargarPrendas.mockResolvedValue([COMPLETA])
-  render(<Armario alCombinar={alCombinar} />)
+  render(<Armario activo alCombinar={alCombinar} />)
   fireEvent.error(await screen.findByRole('img', { name: 'camisa' }))
   expect(screen.getByText('Sin foto')).toBeInTheDocument()
 })
@@ -315,7 +316,7 @@ test('si no se puede guardar, avisa y deja reintentar', async () => {
 
 test('enseña la imagen guardada y, si no carga, la de la tienda', async () => {
   armario.cargarPrendas.mockResolvedValue([{ ...COMPLETA, imagen: 'ana/1.webp', vista: 'https://guardada/1' }])
-  render(<Armario alCombinar={alCombinar} />)
+  render(<Armario activo alCombinar={alCombinar} />)
   const imagen = await screen.findByRole('img', { name: 'camisa' })
   expect(imagen).toHaveAttribute('src', 'https://guardada/1')
   fireEvent.error(imagen)
@@ -349,7 +350,7 @@ test('quito una valoración anterior', async () => {
 test('puedo combinar una prenda completa, pero no una pendiente o archivada', async () => {
   armario.cargarPrendas.mockResolvedValue([COMPLETA])
   const abrir = async (nombre: RegExp) => {
-    render(<Armario alCombinar={alCombinar} />)
+    render(<Armario activo alCombinar={alCombinar} />)
     fireEvent.click(await screen.findByRole('button', { name: nombre }))
   }
   await abrir(/camisa/)
@@ -363,7 +364,7 @@ test('puedo combinar una prenda completa, pero no una pendiente o archivada', as
   cleanup()
 
   armario.cargarPrendas.mockResolvedValue([{ ...COMPLETA, archivada: true }])
-  render(<Armario alCombinar={alCombinar} />)
+  render(<Armario activo alCombinar={alCombinar} />)
   fireEvent.click(await screen.findByRole('button', { name: 'Ver archivadas (1)' }))
   fireEvent.click(screen.getByRole('button', { name: /camisa/ }))
   expect(screen.queryByRole('button', { name: 'Combinar' })).not.toBeInTheDocument()
@@ -403,4 +404,29 @@ test('recorto la foto de una prenda que ya tengo, aunque la tienda la haya borra
     url: vista,
     recorte: { x: 0, y: 0, ancho: 0.5, alto: 1 },
   })
+})
+
+test('desde la ficha apunto que me la pongo, veo los usos y no pierdo lo escrito', async () => {
+  const antes = new Date(Date.now() - 40 * 864e5).toLocaleDateString('sv-SE')
+  armario.cargarPrendas.mockResolvedValue([{ ...COMPLETA, usos: [antes] }])
+  render(<Armario activo alCombinar={alCombinar} />)
+  fireEvent.click(await screen.findByRole('button', { name: /Oxford/ }))
+  expect(screen.getByText('Último uso: hace 40 días · 1 vez')).toBeInTheDocument()
+
+  escribir('Talla', 'XL')
+  pulsar('Me lo pongo hoy')
+  expect(await screen.findByText('Último uso: hoy · 2 veces')).toBeInTheDocument()
+  expect(armario.marcarUso).toHaveBeenCalledWith(['p1'], expect.any(String), true)
+  expect(screen.getByLabelText('Talla')).toHaveValue('XL')
+})
+
+test('al volver al armario se ven los usos apuntados en otra pantalla', async () => {
+  const { rerender } = render(<Armario activo={false} alCombinar={alCombinar} />)
+  expect(armario.cargarPrendas).not.toHaveBeenCalled()
+  rerender(<Armario activo alCombinar={alCombinar} />)
+  await screen.findByText('Tu armario está vacío.')
+  rerender(<Armario activo={false} alCombinar={alCombinar} />)
+  armario.cargarPrendas.mockResolvedValue([COMPLETA])
+  rerender(<Armario activo alCombinar={alCombinar} />)
+  expect(await screen.findByRole('button', { name: /Oxford/ })).toBeInTheDocument()
 })

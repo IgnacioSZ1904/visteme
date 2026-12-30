@@ -17,6 +17,7 @@ const prenda = (id: string, tipo: string, mas = {}) => ({
   estilos: ['casual'],
   valoracion: null,
   nota: null,
+  usos: [],
   ...mas,
 })
 const ARMARIO = [
@@ -122,8 +123,8 @@ test('el LLM recibe el plan, los gustos y cómo queda cada prenda, sin nombre ni
   expect(texto).toContain('Plan: fiesta')
   expect(texto).toContain('Altura: 178 cm')
   expect(texto).toContain('Le gusta la ropa: ancha')
-  expect(texto).toContain('1 | camisa | azul | lisa | verano | casual | 2: larga de mangas')
-  expect(texto).toContain('2 | polo | azul | lisa | verano | casual | sin valorar')
+  expect(texto).toContain('1 | camisa | azul | lisa | verano | casual | 2: larga de mangas | sin usar')
+  expect(texto).toContain('2 | polo | azul | lisa | verano | casual | sin valorar | sin usar')
   expect(groq.mock.calls[0][1].body).not.toMatch(/ana@correo|"Ana"/)
 })
 
@@ -138,6 +139,21 @@ test.each([
   await pedir()
   vi.useRealTimers()
   expect(enviado().messages.at(-1).content).toContain(`Fecha: ${fecha}\nEstación: ${estacion}\n`)
+})
+
+test('el LLM sabe cuándo se puso cada prenda, con la fecha de España', async () => {
+  vi.setSystemTime('2026-12-30T23:30:00Z') // En España ya es 31.
+  armario = [
+    prenda('c1', 'camisa', { usos: [{ dia: '2026-12-29' }, { dia: '2026-11-01' }] }),
+    prenda('v', 'vaquero', { usos: [{ dia: '2026-12-31' }] }),
+    prenda('z', 'zapatillas', { usos: [{ dia: '2026-12-30' }] }),
+  ]
+  await pedir()
+  vi.useRealTimers()
+  const texto = enviado().messages.at(-1).content
+  expect(texto).toMatch(/camisa .* hace 2 días\n/)
+  expect(texto).toMatch(/vaquero .* hoy\n/)
+  expect(texto).toMatch(/zapatillas .* ayer$/)
 })
 
 test('descarta los conjuntos inventados, incompletos o repetidos', async () => {

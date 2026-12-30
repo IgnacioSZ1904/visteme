@@ -165,6 +165,27 @@ test('al borrar la cuenta se borra su perfil', async () => {
   expect((await db.query(`select * from perfiles where user_id = '${EVA}'`)).rows).toEqual([])
 })
 
+test('cada uno ve, apunta y borra solo los usos de sus prendas', async () => {
+  const apuntar = `insert into usos select id, '2026-12-30' from prendas on conflict do nothing`
+  expect((await como(ANA, apuntar)).affectedRows).toBe(1)
+  expect((await como(ANA, apuntar)).affectedRows).toBe(0) // Dos veces el mismo día es una.
+
+  const { id } = (await db.query<{ id: string }>('select id from prendas')).rows[0]
+  await expect(como(LUIS, `insert into usos values ('${id}', '2026-12-29')`)).rejects.toThrow(
+    'row-level security',
+  )
+  expect((await como(LUIS, 'select * from usos')).rows).toHaveLength(0)
+  expect((await como(LUIS, 'delete from usos')).affectedRows).toBe(0)
+  await expect(como(null, 'select * from usos')).rejects.toThrow('permission denied')
+  expect((await como(ANA, 'delete from usos')).affectedRows).toBe(1)
+})
+
+test('al borrar la prenda se borran sus usos', async () => {
+  await como(ANA, `insert into usos select id, '2026-12-30' from prendas`)
+  await como(ANA, 'delete from prendas')
+  expect((await db.query('select * from usos')).rows).toHaveLength(0)
+})
+
 test('desde la app nadie puede ver ni cambiar los tokens gastados', async () => {
   for (const sql of [
     'select * from uso_llm',

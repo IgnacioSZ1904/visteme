@@ -3,10 +3,12 @@ import ElegirPrenda from './ElegirPrenda.tsx'
 import { BOTON, ENLACE, ERROR } from './estilos.ts'
 import ImagenOutfit from './ImagenOutfit.tsx'
 import ImagenPrenda from './ImagenPrenda.tsx'
+import MeLoPongo from './MeLoPongo.tsx'
 import { compatibles, type Plan, queFalta } from './outfit.ts'
 import { pedirOutfits, recordarOutfits, ultimosOutfits } from './outfits.ts'
 import { ESTILOS, estaPendiente } from './prenda.ts'
 import { cargarPrendas, type PrendaGuardada } from './prendas.ts'
+import { avisoDeRepetir, hoy } from './uso.ts'
 
 type Props = {
   usuario: string
@@ -69,6 +71,10 @@ export default function Outfits({ usuario, idFija, alFijar }: Props) {
     }))
     .filter((o) => o.completo)
   const visible = visibles[actual] ?? visibles[0]
+  const clave = visible?.prendas.map((p) => p.id).join()
+  // Si ya ha apuntado este outfit para hoy, no hay de qué avisar.
+  const aviso =
+    visible?.prendas.some((p) => !p.usos.includes(hoy())) && avisoDeRepetir(visible.prendas, hoy())
 
   if (eligiendo) {
     return (
@@ -167,8 +173,16 @@ export default function Outfits({ usuario, idFija, alFijar }: Props) {
       )}
       {visible && !pidiendo && (
         <section ref={seccion} aria-label="Outfit" className="flex scroll-mb-24 flex-col gap-4">
-          <ImagenOutfit key={visible.prendas.map((p) => p.id).join()} prendas={visible.prendas} />
+          <ImagenOutfit key={clave} prendas={visible.prendas} />
+          {aviso && <p className="rounded-xl bg-amber-100 px-4 py-2 text-left">{aviso}</p>}
           <p className="text-left">{visible.motivo}</p>
+          <MeLoPongo
+            key={`uso-${clave}`}
+            prendas={visible.prendas}
+            alCambiar={(cambiadas) =>
+              setPrendas((todas) => todas?.map((p) => cambiadas.find((c) => c.id === p.id) ?? p))
+            }
+          />
           {visibles.length > 1 && (
             <button
               type="button"
