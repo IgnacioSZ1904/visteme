@@ -5,9 +5,10 @@ import { ENLACE } from './estilos.ts'
 import Login from './Login.tsx'
 import MisTallas from './MisTallas.tsx'
 import Outfits from './Outfits.tsx'
+import Sugerencias from './Sugerencias.tsx'
 import { supabase } from './supabase.ts'
 
-const SECCIONES = ['Outfits', 'Armario', 'Mis tallas'] as const
+const SECCIONES = ['Outfits', 'Armario', 'Sugerencias', 'Mis tallas'] as const
 type Seccion = (typeof SECCIONES)[number]
 
 export default function App() {
@@ -45,6 +46,7 @@ export default function App() {
               }}
             />
           </div>
+          {seccion === 'Sugerencias' && <Sugerencias usuario={sesion.user.id} />}
           {seccion === 'Mis tallas' && (
             <>
               <MisTallas />
@@ -64,7 +66,7 @@ export default function App() {
                 type="button"
                 aria-current={nombre === seccion ? 'page' : undefined}
                 onClick={() => ir(nombre)}
-                className={`flex-1 py-4 ${nombre === seccion ? 'font-semibold' : 'text-stone-500'}`}
+                className={`flex-1 py-4 text-sm ${nombre === seccion ? 'font-semibold' : 'text-stone-500'}`}
               >
                 {nombre}
               </button>

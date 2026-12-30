@@ -1,5 +1,6 @@
 import { llamar } from './llamar.ts'
 import type { Outfit, Plan } from './outfit.ts'
+import { recordado, recordar } from './recordar.ts'
 
 export function pedirOutfits(plan: Plan, fija?: string) {
   return llamar<{ outfits: Outfit[] }>(
@@ -11,19 +12,7 @@ export function pedirOutfits(plan: Plan, fija?: string) {
 
 const clave = (usuario: string) => `outfits-${usuario}`
 
-// Las últimas propuestas se quedan en el móvil, para no gastar otra petición al volver.
-export function recordarOutfits(usuario: string, outfits: Outfit[]) {
-  try {
-    localStorage.setItem(clave(usuario), JSON.stringify(outfits))
-  } catch (error) {
-    console.error(error) // Sin espacio o en modo privado: solo se pierden al cerrar.
-  }
-}
+export const recordarOutfits = (usuario: string, outfits: Outfit[]) =>
+  recordar(clave(usuario), outfits)
 
-export function ultimosOutfits(usuario: string): Outfit[] {
-  try {
-    return JSON.parse(localStorage.getItem(clave(usuario)) ?? '[]') as Outfit[]
-  } catch {
-    return []
-  }
-}
+export const ultimosOutfits = (usuario: string) => recordado<Outfit>(clave(usuario))

@@ -20,6 +20,7 @@ vi.mock('./Armario.tsx', () => ({
 vi.mock('./Outfits.tsx', () => ({
   default: ({ idFija }: { idFija?: string }) => `Aquí van los outfits${idFija ? ` con ${idFija}` : ''}`,
 }))
+vi.mock('./Sugerencias.tsx', () => ({ default: () => 'Aquí van las sugerencias' }))
 vi.mock('./MisTallas.tsx', () => ({ default: () => 'Aquí van las tallas' }))
 
 function conSesion(sesion: object | null) {
@@ -71,6 +72,9 @@ test('con sesión empieza en los outfits, cambia de sección y se puede salir', 
 
   ir('Combinar')
   expect(screen.getByText('Aquí van los outfits con p1')).toBeInTheDocument()
+
+  ir('Sugerencias')
+  expect(screen.getByText('Aquí van las sugerencias')).toBeInTheDocument()
 
   ir('Mis tallas')
   expect(screen.getByText(/Aquí van las tallas/)).toBeInTheDocument()

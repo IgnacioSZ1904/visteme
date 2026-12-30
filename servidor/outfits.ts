@@ -1,12 +1,9 @@
 import { compatibles, esConjunto, type Outfit, PROPUESTAS, queFalta } from '../src/outfit.js'
 import { ESTILOS, type Estilo, TIPOS } from '../src/prenda.js'
+import { type Elegible, leerArmario, MAXIMO, repartir } from './armario.js'
 import { error, identificar, variable } from './comun.js'
-import { LimiteAgotado, MODELO_OUTFITS, type PrendaElegible, proponerOutfits } from './groq.js'
+import { LimiteAgotado, mensajeDeLimite, MODELO_OUTFITS, proponerOutfits } from './groq.js'
 import { apuntarTokens } from './uso.js'
-
-const MAXIMO = 80 // Con más, la petición no cabe en el límite por minuto de Groq.
-
-type Elegible = PrendaElegible & { id: string }
 
 // Propone outfits con la ropa de la persona. Si fija una prenda, todos la llevan.
 export async function outfits(request: Request): Promise<Response> {
@@ -19,25 +16,12 @@ export async function outfits(request: Request): Promise<Response> {
   const persona = await identificar(request)
   if (!persona) return error(401, 'Hay que iniciar sesión')
 
-  const [armario, perfil] = await Promise.all([
-    persona.cliente
-      .from('prendas')
-      .select(
-        'id, tipo, color, color_secundario, marca, modelo, detalle, temporadas, estilos, valoracion, nota, usos(dia)',
-      )
-      .eq('archivada', false)
-      .not('temporadas', 'is', null)
-      .overrideTypes<Elegible[], { merge: false }>(),
-    persona.cliente.from('perfiles').select('altura, ajuste').maybeSingle(),
-  ])
-  if (armario.error || perfil.error) {
-    console.error(armario.error ?? perfil.error)
-    return error(500, 'No se ha podido leer tu armario. Prueba más tarde.')
-  }
-  const fija = armario.data.find((p) => p.id === idFija)
+  const armario = await leerArmario(persona.cliente)
+  if (!armario) return error(500, 'No se ha podido leer tu armario. Prueba más tarde.')
+  const fija = armario.prendas.find((p) => p.id === idFija)
   if (idFija !== undefined && !fija) return error(404, 'Esa prenda ya no está en tu armario.')
 
-  const candidatas = fija ? compatibles(armario.data, fija) : armario.data
+  const candidatas = fija ? compatibles(armario.prendas, fija) : armario.prendas
   const falta = queFalta(candidatas)
   if (falta) return error(422, `Para un outfit te falta ${falta}.`)
 
@@ -51,21 +35,14 @@ export async function outfits(request: Request): Promise<Response> {
       prendas,
       {
         plan: plan as Estilo | undefined,
-        altura: perfil.data?.altura,
-        ajuste: perfil.data?.ajuste,
+        altura: armario.altura,
+        ajuste: armario.ajuste,
         fijada: fija && 1,
       },
       variable('GROQ_API_KEY'),
     )
   } catch (e) {
-    if (e instanceof LimiteAgotado) {
-      return error(
-        429,
-        e.espera <= 120
-          ? 'Hay muchas peticiones a la vez. Espera un par de minutos y prueba otra vez.'
-          : 'Se ha agotado la IA gratuita de hoy, que es para todos. Prueba más tarde.',
-      )
-    }
+    if (e instanceof LimiteAgotado) return error(429, mensajeDeLimite(e))
     console.error(e)
     return error(502, 'La IA no ha podido proponer nada. Prueba más tarde.')
   }
@@ -77,24 +54,6 @@ export async function outfits(request: Request): Promise<Response> {
     return error(502, 'La IA no ha encontrado un buen conjunto. Prueba otra vez.')
   }
   return Response.json({ outfits: validos })
-}
-
-// Como mucho, tantas prendas como se diga, al azar y con todas las zonas representadas.
-function repartir<T extends PrendaElegible>(prendas: T[], maximo: number): T[] {
-  if (prendas.length <= maximo) return prendas
-  const turnos = new Map<string, number>()
-  return prendas
-    .map((prenda) => ({ prenda, azar: Math.random() }))
-    .sort((a, b) => a.azar - b.azar)
-    .map(({ prenda }) => {
-      const zona = TIPOS[prenda.tipo]
-      const turno = turnos.get(zona) ?? 0
-      turnos.set(zona, turno + 1)
-      return { prenda, turno }
-    })
-    .sort((a, b) => a.turno - b.turno)
-    .slice(0, maximo)
-    .map(({ prenda }) => prenda)
 }
 
 // El LLM nombra las prendas por su número. Fuera las inventadas, los conjuntos que no lo son
