@@ -83,6 +83,7 @@ Cada outfit lleva:
 - un calzado (zapatillas, zapatos, botas, sandalias), si tiene alguno;
 - un abrigo, chaqueta o americana como mucho, si la estación o el plan lo piden;
 - accesorios solo si aportan algo.
+Si te dan una prenda fijada, va en todos los outfits, aunque no sea de la estación, no encaje con el plan o le quede mal. Elige el resto para compensarlo y explícalo en el motivo.
 Para elegir:
 - Usa prendas cuyas temporadas incluyan la estación. Coge una de otra solo si falta algo para completar el conjunto, y que sea de la estación más cercana.
 - Que abrigue lo que toca en la estación. En invierno, nada de sandalias ni pantalón corto, salvo para hacer deporte.
@@ -106,7 +107,7 @@ export type PrendaElegible = {
   nota: string | null
 }
 
-type Gustos = { plan?: string; altura?: number | null; ajuste?: string | null }
+type Gustos = { plan?: string; altura?: number | null; ajuste?: string | null; fijada?: number }
 
 function enUnaLinea(p: PrendaElegible, i: number): string {
   const juntar = (partes: unknown[], union: string) => partes.filter(Boolean).join(union)
@@ -127,7 +128,7 @@ const estacionDe = (mes: number): Temporada =>
 
 export function proponerOutfits(
   prendas: PrendaElegible[],
-  { plan, altura, ajuste }: Gustos,
+  { plan, altura, ajuste, fijada }: Gustos,
   clave: string,
 ): Promise<Respuesta> {
   const hoy = new Date()
@@ -139,6 +140,7 @@ export function proponerOutfits(
     `Plan: ${plan ?? 'ninguno en especial'}`,
     altura && `Altura: ${altura} cm`,
     ajuste && `Le gusta la ropa: ${ajuste}`,
+    fijada && `Prenda fijada: la ${fijada}`,
     'Prendas:',
     ...prendas.map(enUnaLinea),
   ]

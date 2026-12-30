@@ -13,7 +13,9 @@ type Vista =
   | { nombre: 'nueva' }
   | { nombre: 'prenda'; id: string; recienAnadida: boolean }
 
-export default function Armario() {
+type Props = { alCombinar: (id: string) => void }
+
+export default function Armario({ alCombinar }: Props) {
   const [prendas, setPrendas] = useState<PrendaGuardada[]>()
   const [vista, setVista] = useState<Vista>({ nombre: 'lista' })
   const [archivadas, setArchivadas] = useState(false)
@@ -84,6 +86,7 @@ export default function Armario() {
         key={abierta.id}
         prenda={abierta}
         recienAnadida={vista.recienAnadida}
+        alCombinar={() => alCombinar(abierta.id)}
         alVolver={() => setVista({ nombre: 'lista' })}
         alTerminar={async () => {
           setError('')

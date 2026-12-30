@@ -13,6 +13,7 @@ const armario = vi.hoisted(() => ({
 }))
 vi.mock('./prendas.ts', () => armario)
 
+const alCombinar = vi.fn()
 const FOTO = 'https://tienda.es/1.jpg'
 const ALTA = { marca: 'Alvaro Moreno', modelo: 'Oxford', talla: 'M', color: 'blanco' }
 const PENDIENTE = { id: 'p1', archivada: false, ...ALTA, fotoUrl: FOTO }
@@ -39,7 +40,7 @@ async function elegirFoto(numero = 1) {
 }
 
 async function anadir() {
-  render(<Armario />)
+  render(<Armario alCombinar={alCombinar} />)
   await screen.findByText('Tu armario está vacío.')
   pulsar('Añadir prenda')
 }
@@ -143,13 +144,13 @@ const VAQUERO = {
 
 async function abrir(...prendas: object[]) {
   armario.cargarPrendas.mockResolvedValue(prendas)
-  render(<Armario />)
+  render(<Armario alCombinar={alCombinar} />)
   fireEvent.click(await screen.findByRole('button', { name: /^camisa/ }))
 }
 
 test('filtra por zona y por texto, y quita los filtros de una vez', async () => {
   armario.cargarPrendas.mockResolvedValue([COMPLETA, VAQUERO])
-  render(<Armario />)
+  render(<Armario alCombinar={alCombinar} />)
   await screen.findByText("Levi's 501")
 
   pulsar('abajo')
@@ -204,7 +205,7 @@ test('cambio la foto sin perder lo que estaba escribiendo', async () => {
 
 test('si la foto deja de verse, lo dice', async () => {
   armario.cargarPrendas.mockResolvedValue([COMPLETA])
-  render(<Armario />)
+  render(<Armario alCombinar={alCombinar} />)
   fireEvent.error(await screen.findByRole('img', { name: 'camisa' }))
   expect(screen.getByText('Sin foto')).toBeInTheDocument()
 })
@@ -280,7 +281,7 @@ test('si no se puede guardar, avisa y deja reintentar', async () => {
 
 test('enseña la imagen guardada y, si no carga, la de la tienda', async () => {
   armario.cargarPrendas.mockResolvedValue([{ ...COMPLETA, imagen: 'ana/1.webp', vista: 'https://guardada/1' }])
-  render(<Armario />)
+  render(<Armario alCombinar={alCombinar} />)
   const imagen = await screen.findByRole('img', { name: 'camisa' })
   expect(imagen).toHaveAttribute('src', 'https://guardada/1')
   fireEvent.error(imagen)
@@ -309,4 +310,27 @@ test('quito una valoración anterior', async () => {
   await waitFor(() => expect(armario.corregirPrenda).toHaveBeenCalled())
   const [, ficha] = armario.corregirPrenda.mock.calls[0]
   expect([ficha.valoracion, ficha.nota]).toEqual([undefined, undefined])
+})
+
+test('puedo combinar una prenda completa, pero no una pendiente o archivada', async () => {
+  armario.cargarPrendas.mockResolvedValue([COMPLETA])
+  const abrir = async (nombre: RegExp) => {
+    render(<Armario alCombinar={alCombinar} />)
+    fireEvent.click(await screen.findByRole('button', { name: nombre }))
+  }
+  await abrir(/camisa/)
+  pulsar('Combinar')
+  expect(alCombinar).toHaveBeenCalledWith('p1')
+  cleanup()
+
+  armario.cargarPrendas.mockResolvedValue([PENDIENTE])
+  await abrir(/Oxford/)
+  expect(screen.queryByRole('button', { name: 'Combinar' })).not.toBeInTheDocument()
+  cleanup()
+
+  armario.cargarPrendas.mockResolvedValue([{ ...COMPLETA, archivada: true }])
+  render(<Armario alCombinar={alCombinar} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Ver archivadas (1)' }))
+  fireEvent.click(screen.getByRole('button', { name: /camisa/ }))
+  expect(screen.queryByRole('button', { name: 'Combinar' })).not.toBeInTheDocument()
 })

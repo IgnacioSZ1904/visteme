@@ -9,8 +9,17 @@ const auth = vi.hoisted(() => ({
   signOut: vi.fn(),
 }))
 vi.mock('./supabase.ts', () => ({ supabase: { auth } }))
-vi.mock('./Armario.tsx', () => ({ default: () => 'Aquí va el armario' }))
-vi.mock('./Outfits.tsx', () => ({ default: () => 'Aquí van los outfits' }))
+vi.mock('./Armario.tsx', () => ({
+  default: ({ alCombinar }: { alCombinar: (id: string) => void }) => (
+    <>
+      Aquí va el armario
+      <button onClick={() => alCombinar('p1')}>Combinar</button>
+    </>
+  ),
+}))
+vi.mock('./Outfits.tsx', () => ({
+  default: ({ idFija }: { idFija?: string }) => `Aquí van los outfits${idFija ? ` con ${idFija}` : ''}`,
+}))
 vi.mock('./MisTallas.tsx', () => ({ default: () => 'Aquí van las tallas' }))
 
 function conSesion(sesion: object | null) {
@@ -59,6 +68,9 @@ test('con sesión empieza en los outfits, cambia de sección y se puede salir', 
   ir('Armario')
   expect(screen.getByText('Aquí va el armario')).not.toHaveClass('hidden')
   expect(screen.queryByText('Aquí van los outfits')).not.toBeInTheDocument()
+
+  ir('Combinar')
+  expect(screen.getByText('Aquí van los outfits con p1')).toBeInTheDocument()
 
   ir('Mis tallas')
   expect(screen.getByText(/Aquí van las tallas/)).toBeInTheDocument()

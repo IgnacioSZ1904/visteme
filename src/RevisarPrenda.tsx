@@ -18,6 +18,7 @@ import Valoracion from './Valoracion.tsx'
 type Props = {
   prenda: PrendaGuardada
   recienAnadida: boolean
+  alCombinar: () => void
   alTerminar: () => void
   alVolver: () => void
 }
@@ -40,7 +41,13 @@ function leer(formulario: HTMLFormElement) {
   }
 }
 
-export default function RevisarPrenda({ prenda, recienAnadida, alTerminar, alVolver }: Props) {
+export default function RevisarPrenda({
+  prenda,
+  recienAnadida,
+  alCombinar,
+  alTerminar,
+  alVolver,
+}: Props) {
   const formulario = useRef<HTMLFormElement>(null)
   const [foto, setFoto] = useState<string>() // Solo si se cambia.
   const [aBuscar, setABuscar] = useState<Busqueda>() // Lo escrito, mientras se elige otra foto.
@@ -108,6 +115,16 @@ export default function RevisarPrenda({ prenda, recienAnadida, alTerminar, alVol
         >
           Cambiar foto
         </button>
+        {!recienAnadida && !prenda.archivada && !estaPendiente(prenda) && (
+          <button
+            type="button"
+            onClick={alCombinar}
+            disabled={ocupado}
+            className="w-full rounded-full border border-stone-900 px-6 py-3 font-medium"
+          >
+            Combinar
+          </button>
+        )}
         <Valoracion inicial={prenda.valoracion} nota={prenda.nota} />
         <Campo titulo="Marca" error={errores.marca}>
           <input name="marca" defaultValue={prenda.marca} maxLength={80} className={CAMPO} />

@@ -185,3 +185,37 @@ test.each([
   expect(r.status).toBe(429)
   expect((await r.json()).error).toMatch(mensaje)
 })
+
+test('con una prenda fijada, el LLM la recibe la primera y sin otras de su zona', async () => {
+  armario = [...Array.from({ length: 200 }, (_, i) => prenda(`c${i}`, 'camisa')), ...ARMARIO.slice(2)]
+  armario.push(prenda('v2', 'falda', { temporadas: ['invierno'] }))
+  await pedir({ fija: 'v2' })
+
+  const [antes, lista] = enviado().messages.at(-1).content.split('Prendas:\n')
+  expect(antes).toContain('Prenda fijada: la 1')
+  expect(lista.split('\n')).toHaveLength(80)
+  expect(lista).toMatch(/^1 \| falda/)
+  expect(lista).not.toContain('vaquero')
+})
+
+test('solo devuelve los conjuntos que llevan la prenda fijada', async () => {
+  armario = [prenda('z', 'zapatillas'), prenda('b', 'botas'), ...ARMARIO.slice(0, 3)]
+  // Quedan: 1 botas, y camisa, polo y vaquero en el mismo orden.
+  responder([1, 2, 4], [2, 4], [1, 3, 4])
+  const { outfits } = await (await pedir({ fija: 'b' })).json()
+  expect(outfits.map((o: { prendas: string[] }) => o.prendas)).toEqual([
+    ['b', 'c1', 'v'],
+    ['b', 'c2', 'v'],
+  ])
+})
+
+test.each([
+  ['ya no está', 'otra', 404, /ya no está/],
+  ['no se puede completar', 'c1', 422, /algo de abajo/],
+])('si la prenda fijada %s, lo dice sin llamar al LLM', async (_caso, fija, status, mensaje) => {
+  armario = [ARMARIO[0], prenda('ve', 'vestido')]
+  const r = await pedir({ fija })
+  expect(r.status).toBe(status)
+  expect((await r.json()).error).toMatch(mensaje)
+  expect(groq).not.toHaveBeenCalled()
+})

@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import Outfits from './Outfits.tsx'
 
@@ -25,14 +26,20 @@ const DOS = [
 
 const pulsar = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 
-async function abrir() {
-  render(<Outfits usuario="ana" />)
+function Pantalla({ usuario, inicial }: { usuario: string; inicial?: string }) {
+  const [fija, setFija] = useState(inicial)
+  return <Outfits usuario={usuario} idFija={fija} alFijar={setFija} />
+}
+
+async function abrir(fija?: string) {
+  render(<Pantalla usuario="ana" inicial={fija} />)
   await screen.findByRole('button', { name: '¿Qué me pongo?' })
 }
 
 beforeEach(() => {
   vi.resetAllMocks()
   localStorage.clear()
+  window.scrollTo = vi.fn()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   cargarPrendas.mockResolvedValue(ARMARIO)
   llamar.mockResolvedValue({ datos: { outfits: DOS } })
@@ -65,7 +72,7 @@ test('al volver siguen las últimas, solo para esa persona', async () => {
   expect(llamar).toHaveBeenCalledTimes(1)
   cleanup()
 
-  render(<Outfits usuario="luis" />)
+  render(<Pantalla usuario="luis" />)
   await screen.findByRole('button', { name: '¿Qué me pongo?' })
   expect(screen.queryByText('Azul con azul.')).not.toBeInTheDocument()
 })
@@ -83,7 +90,7 @@ test('si falta ropa, dice qué falta y no deja pedir', async () => {
     prenda('c1', 'camisa'),
     prenda('v', 'vaquero', { temporadas: undefined }),
   ])
-  render(<Outfits usuario="ana" />)
+  render(<Pantalla usuario="ana" />)
   expect(await screen.findByText(/te falta algo de abajo.*pendientes/)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '¿Qué me pongo?' })).not.toBeInTheDocument()
 })
@@ -95,4 +102,39 @@ test('si se agota el cupo, lo explica y conserva las anteriores', async () => {
   pulsar('¿Qué me pongo?')
   expect(await screen.findByRole('alert')).toHaveTextContent('Se ha agotado')
   expect(screen.getByText('Azul con azul.')).toBeInTheDocument()
+})
+
+test('busco una prenda, la fijo, pido con ella y la quito', async () => {
+  await abrir()
+  pulsar('Partir de una prenda')
+  fireEvent.change(screen.getByLabelText('Buscar en el armario'), { target: { value: 'c2' } })
+  expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  pulsar(/polo/)
+
+  expect(screen.getByRole('group', { name: 'Prenda fijada' })).toHaveTextContent('Con polo')
+  pulsar('¿Qué me pongo?')
+  await screen.findByText('Azul con azul.')
+  expect(llamar).toHaveBeenCalledWith('/api/outfits', { fija: 'c2' }, expect.anything())
+
+  pulsar('Quitar')
+  expect(screen.getByRole('button', { name: 'Partir de una prenda' })).toBeInTheDocument()
+  pulsar('¿Qué me pongo?')
+  await screen.findByText('Azul con azul.')
+  expect(llamar).toHaveBeenLastCalledWith('/api/outfits', {}, expect.anything())
+})
+
+test('puedo volver del selector sin elegir', async () => {
+  await abrir()
+  pulsar('Partir de una prenda')
+  pulsar('Volver sin elegir')
+  expect(screen.queryByRole('group', { name: 'Prenda fijada' })).not.toBeInTheDocument()
+})
+
+test('si no hay con qué combinarla, lo dice y no deja pedir', async () => {
+  cargarPrendas.mockResolvedValue([ARMARIO[0], prenda('ve', 'vestido')])
+  await abrir('c1')
+  expect(screen.getByText(/Para combinarla te falta algo de abajo/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '¿Qué me pongo?' })).toBeDisabled()
+  pulsar('Quitar')
+  expect(screen.getByRole('button', { name: '¿Qué me pongo?' })).toBeEnabled()
 })

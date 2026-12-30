@@ -8,16 +8,23 @@ import Outfits from './Outfits.tsx'
 import { supabase } from './supabase.ts'
 
 const SECCIONES = ['Outfits', 'Armario', 'Mis tallas'] as const
+type Seccion = (typeof SECCIONES)[number]
 
 export default function App() {
   // undefined: todavía no se sabe si hay sesión.
   const [sesion, setSesion] = useState<Session | null>()
-  const [seccion, setSeccion] = useState<(typeof SECCIONES)[number]>('Outfits')
+  const [seccion, setSeccion] = useState<Seccion>('Outfits')
+  const [fija, setFija] = useState<string>() // La prenda que tienen que llevar los outfits.
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((_evento, sesion) => setSesion(sesion))
     return () => data.subscription.unsubscribe()
   }, [])
+
+  function ir(nueva: Seccion) {
+    setSeccion(nueva)
+    window.scrollTo(0, 0)
+  }
 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-stone-50 p-6 pb-28 text-center text-stone-900">
@@ -25,10 +32,17 @@ export default function App() {
       {sesion === null && <Login />}
       {sesion && (
         <Fragment key={sesion.user.id}>
-          {seccion === 'Outfits' && <Outfits usuario={sesion.user.id} />}
+          {seccion === 'Outfits' && (
+            <Outfits usuario={sesion.user.id} idFija={fija} alFijar={setFija} />
+          )}
           {/* Se esconde en vez de quitarse, para no perder lo que se esté añadiendo. */}
           <div className={seccion === 'Armario' ? 'contents' : 'hidden'}>
-            <Armario />
+            <Armario
+              alCombinar={(id) => {
+                setFija(id)
+                ir('Outfits')
+              }}
+            />
           </div>
           {seccion === 'Mis tallas' && (
             <>
@@ -48,10 +62,7 @@ export default function App() {
                 key={nombre}
                 type="button"
                 aria-current={nombre === seccion ? 'page' : undefined}
-                onClick={() => {
-                  setSeccion(nombre)
-                  window.scrollTo(0, 0)
-                }}
+                onClick={() => ir(nombre)}
                 className={`flex-1 py-4 ${nombre === seccion ? 'font-semibold' : 'text-stone-500'}`}
               >
                 {nombre}

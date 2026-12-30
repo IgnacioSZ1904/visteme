@@ -1,18 +1,25 @@
 import { useEffect, useState } from 'react'
+import ElegirPrenda from './ElegirPrenda.tsx'
 import { BOTON, ENLACE, ERROR } from './estilos.ts'
 import ImagenPrenda from './ImagenPrenda.tsx'
-import { type Plan, queFalta } from './outfit.ts'
+import { compatibles, type Plan, queFalta } from './outfit.ts'
 import { pedirOutfits, recordarOutfits, ultimosOutfits } from './outfits.ts'
 import { ESTILOS, estaPendiente } from './prenda.ts'
 import { cargarPrendas, type PrendaGuardada } from './prendas.ts'
+import TarjetaPrenda from './TarjetaPrenda.tsx'
 
-type Props = { usuario: string }
+type Props = {
+  usuario: string
+  idFija?: string
+  alFijar: (id: string | undefined) => void
+}
 
-export default function Outfits({ usuario }: Props) {
+export default function Outfits({ usuario, idFija, alFijar }: Props) {
   const [prendas, setPrendas] = useState<PrendaGuardada[]>()
   const [outfits, setOutfits] = useState(() => ultimosOutfits(usuario))
   const [actual, setActual] = useState(0)
   const [plan, setPlan] = useState<Plan>()
+  const [eligiendo, setEligiendo] = useState(false)
   const [pidiendo, setPidiendo] = useState(false)
   const [error, setError] = useState('')
 
@@ -23,10 +30,20 @@ export default function Outfits({ usuario }: Props) {
     })
   }, [])
 
+  const disponibles = prendas?.filter((p) => !p.archivada && !estaPendiente(p)) ?? []
+  const falta = prendas && queFalta(disponibles)
+  const fija = disponibles.find((p) => p.id === idFija)
+  const faltaConFija = fija && queFalta(compatibles(disponibles, fija))
+
+  function cerrarSelector() {
+    setEligiendo(false)
+    window.scrollTo(0, 0)
+  }
+
   async function pedir() {
     setError('')
     setPidiendo(true)
-    const r = await pedirOutfits(plan)
+    const r = await pedirOutfits(plan, fija?.id)
     setPidiendo(false)
     if (r.error !== undefined) return setError(r.error)
     recordarOutfits(usuario, r.datos.outfits)
@@ -34,8 +51,6 @@ export default function Outfits({ usuario }: Props) {
     setActual(0)
   }
 
-  const disponibles = prendas?.filter((p) => !p.archivada && !estaPendiente(p)) ?? []
-  const falta = prendas && queFalta(disponibles)
   // Fuera los que llevan algo que ya se ha archivado o borrado.
   const visibles = outfits
     .map(({ prendas: ids, motivo }) => ({
@@ -45,6 +60,19 @@ export default function Outfits({ usuario }: Props) {
     }))
     .filter((o) => o.completo)
   const visible = visibles[actual] ?? visibles[0]
+
+  if (eligiendo) {
+    return (
+      <ElegirPrenda
+        prendas={disponibles}
+        alElegir={(id) => {
+          alFijar(id)
+          cerrarSelector()
+        }}
+        alVolver={cerrarSelector}
+      />
+    )
+  }
 
   return (
     <div className="flex w-full max-w-sm flex-col gap-4">
@@ -77,7 +105,48 @@ export default function Outfits({ usuario }: Props) {
               </button>
             ))}
           </div>
-          <button type="button" onClick={pedir} disabled={pidiendo} className={BOTON}>
+          {fija ? (
+            <div
+              role="group"
+              aria-label="Prenda fijada"
+              className="flex items-center gap-3 rounded-xl bg-white p-2 text-left shadow-sm"
+            >
+              <ImagenPrenda prenda={fija} className="size-16 shrink-0 rounded-lg" />
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">Con {fija.tipo}</span>
+                <span className="block truncate text-sm text-stone-600">
+                  {fija.marca ? `${fija.marca} ${fija.modelo}` : fija.detalle}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => alFijar(undefined)}
+                disabled={pidiendo}
+                className={ENLACE}
+              >
+                Quitar
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setEligiendo(true)
+                window.scrollTo(0, 0)
+              }}
+              disabled={pidiendo}
+              className={ENLACE}
+            >
+              Partir de una prenda
+            </button>
+          )}
+          {faltaConFija && <p>Para combinarla te falta {faltaConFija}.</p>}
+          <button
+            type="button"
+            onClick={pedir}
+            disabled={pidiendo || faltaConFija !== undefined}
+            className={BOTON}
+          >
             {pidiendo ? 'Eligiendo tu ropa…' : '¿Qué me pongo?'}
           </button>
         </>
@@ -92,11 +161,7 @@ export default function Outfits({ usuario }: Props) {
           <ul className="grid grid-cols-2 gap-3 text-left">
             {visible.prendas.map((prenda) => (
               <li key={prenda.id} className="min-w-0 rounded-xl bg-white p-2 shadow-sm">
-                <ImagenPrenda prenda={prenda} className="aspect-square w-full rounded-lg" />
-                <span className="mt-2 block font-medium first-letter:uppercase">{prenda.tipo}</span>
-                <span className="block truncate text-sm text-stone-600">
-                  {prenda.marca ? `${prenda.marca} ${prenda.modelo}` : prenda.detalle}
-                </span>
+                <TarjetaPrenda prenda={prenda} />
               </li>
             ))}
           </ul>

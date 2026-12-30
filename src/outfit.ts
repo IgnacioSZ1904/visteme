@@ -18,6 +18,19 @@ export function queFalta(prendas: ConTipo[]): string | undefined {
   return 'algo de arriba y algo de abajo, o un vestido o un mono'
 }
 
+// Las prendas que pueden ir con la fijada, ella incluida.
+export function compatibles<T extends ConTipo>(prendas: T[], fija: T): T[] {
+  const suya = zonaDe(fija)
+  if (suya === 'accesorio') return prendas
+  const incompatibles: (Zona | undefined)[] =
+    suya === 'cuerpo entero'
+      ? ['cuerpo entero', 'arriba', 'abajo']
+      : suya === 'arriba' || suya === 'abajo'
+        ? [suya, 'cuerpo entero']
+        : [suya]
+  return prendas.filter((p) => p === fija || !incompatibles.includes(zonaDe(p)))
+}
+
 // Se puede salir a la calle con ello: ni falta ni se repite nada, salvo accesorios.
 export function esConjunto(prendas: ConTipo[], hayCalzado: boolean): boolean {
   const cuantas = (zona: Zona) => prendas.filter((p) => zonaDe(p) === zona).length

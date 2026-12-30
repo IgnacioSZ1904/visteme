@@ -1,10 +1,10 @@
 import { llamar } from './llamar.ts'
 import type { Outfit, Plan } from './outfit.ts'
 
-export function pedirOutfits(plan: Plan) {
+export function pedirOutfits(plan: Plan, fija?: string) {
   return llamar<{ outfits: Outfit[] }>(
     '/api/outfits',
-    { plan },
+    { plan, fija },
     'No se ha podido pedir el outfit. Prueba más tarde.',
   )
 }
