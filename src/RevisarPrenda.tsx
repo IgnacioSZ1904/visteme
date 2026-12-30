@@ -13,8 +13,11 @@ import {
   validarFicha,
 } from './prenda.ts'
 import { archivarPrenda, borrarPrenda, corregirPrenda, type PrendaGuardada } from './prendas.ts'
+import Recortar from './Recortar.tsx'
+import { type Foto, SinRecorte } from './recorte.ts'
 import SelectorTipo from './SelectorTipo.tsx'
 import Valoracion from './Valoracion.tsx'
+import VistaRecorte from './VistaRecorte.tsx'
 
 type Props = {
   prenda: PrendaGuardada
@@ -51,8 +54,9 @@ export default function RevisarPrenda({
   alVolver,
 }: Props) {
   const formulario = useRef<HTMLFormElement>(null)
-  const [foto, setFoto] = useState<string>() // Solo si se cambia.
+  const [foto, setFoto] = useState<Foto>() // Solo si se cambia.
   const [aBuscar, setABuscar] = useState<Busqueda>() // Lo escrito, mientras se elige otra foto.
+  const [aRecortar, setARecortar] = useState<string[]>() // La foto que se está encuadrando.
   const [confirmando, setConfirmando] = useState(false)
   const [errores, setErrores] = useState<Record<string, string>>({})
   const [ocupado, setOcupado] = useState(false)
@@ -65,7 +69,7 @@ export default function RevisarPrenda({
       alTerminar()
     } catch (error) {
       console.error(error)
-      setErrores({ general: fallo })
+      setErrores({ general: error instanceof SinRecorte ? error.message : fallo })
       setOcupado(false)
     }
   }
@@ -83,40 +87,73 @@ export default function RevisarPrenda({
     )
   }
 
+  // Primero la original, que puede tener más que la guardada.
+  const recortables = foto ? [foto.url] : [prenda.fotoUrl, prenda.vista].filter((f) => f !== undefined)
+
   return (
     <>
-      {aBuscar && (
-        <ElegirFoto
-          prenda={aBuscar}
-          sinFoto="Volver sin cambiarla"
-          ocupado={false}
-          alElegir={(elegida) => {
+      {aRecortar && (
+        <Recortar
+          fotos={aRecortar}
+          boton="Usar esta foto"
+          alUsar={(elegida) => {
             setFoto(elegida)
+            setARecortar(undefined)
             setABuscar(undefined)
           }}
-          alSeguirSinFoto={() => setABuscar(undefined)}
+          alVolver={() => setARecortar(undefined)}
         />
+      )}
+      {aBuscar && (
+        <div className={aRecortar ? 'hidden' : 'contents'}>
+          <ElegirFoto
+            prenda={aBuscar}
+            sinFoto="Volver sin cambiarla"
+            ocupado={false}
+            alElegir={(elegida) => setARecortar([elegida])}
+            alSeguirSinFoto={() => setABuscar(undefined)}
+          />
+        </div>
       )}
       {/* Se esconde en vez de quitarse, para no perder lo escrito. */}
       <form
         ref={formulario}
         onSubmit={guardar}
         noValidate
-        className={aBuscar ? 'hidden' : 'flex w-full max-w-sm flex-col gap-4 text-left'}
+        className={aBuscar || aRecortar ? 'hidden' : 'flex w-full max-w-sm flex-col gap-4 text-left'}
       >
         <h2 className="text-xl font-semibold">{recienAnadida ? '¿Está bien?' : 'Editar prenda'}</h2>
-        <ImagenPrenda
-          prenda={foto ? { ...prenda, vista: undefined, fotoUrl: foto } : prenda}
-          className="h-64 w-full rounded-xl"
-        />
-        <button
-          type="button"
-          onClick={() => setABuscar(leer(formulario.current!) as Busqueda)}
-          disabled={ocupado}
-          className={ENLACE}
-        >
-          Cambiar foto
-        </button>
+        {foto?.recorte ? (
+          <VistaRecorte
+            foto={{ url: foto.url, recorte: foto.recorte }}
+            className="h-64 w-full rounded-xl"
+          />
+        ) : (
+          <ImagenPrenda
+            prenda={foto ? { ...prenda, vista: undefined, fotoUrl: foto.url } : prenda}
+            className="h-64 w-full rounded-xl"
+          />
+        )}
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={() => setABuscar(leer(formulario.current!) as Busqueda)}
+            disabled={ocupado}
+            className={ENLACE}
+          >
+            Cambiar foto
+          </button>
+          {recortables.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setARecortar(recortables)}
+              disabled={ocupado}
+              className={ENLACE}
+            >
+              Recortar foto
+            </button>
+          )}
+        </div>
         {!recienAnadida && !prenda.archivada && !estaPendiente(prenda) && (
           <button
             type="button"

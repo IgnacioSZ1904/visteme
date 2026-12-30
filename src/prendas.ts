@@ -1,5 +1,6 @@
 import { llamar } from './llamar.ts'
 import type { Alta, Color, Ficha, Prenda, Publico } from './prenda.ts'
+import { type Foto, SinRecorte } from './recorte.ts'
 import { supabase } from './supabase.ts'
 
 export type PrendaGuardada = Prenda & {
@@ -87,22 +88,23 @@ async function borrarImagen(imagen?: string) {
 }
 
 // Copia la foto en nuestro almacén. Si la tienda no deja, no hay imagen y queda solo el enlace.
-async function copiarFoto(url: string): Promise<string | undefined> {
+async function copiarFoto(foto: Foto): Promise<string | undefined> {
   const r = await llamar<{ imagen?: string }>(
     '/api/guardar-imagen',
-    { url },
+    foto,
     'No se ha podido guardar la imagen.',
   )
   if (r.error !== undefined) throw new Error(r.error)
+  if (foto.recorte && !r.datos.imagen) throw new SinRecorte()
   return r.datos.imagen
 }
 
-export async function guardarPrenda(alta: Alta, fotoUrl?: string): Promise<string> {
+export async function guardarPrenda(alta: Alta, foto?: Foto): Promise<string> {
   const id = crypto.randomUUID()
-  const imagen = fotoUrl && (await copiarFoto(fotoUrl))
+  const imagen = foto && (await copiarFoto(foto))
   const { error } = await supabase
     .from('prendas')
-    .insert({ id, ...alta, foto_url: fotoUrl, imagen })
+    .insert({ id, ...alta, foto_url: foto?.url, imagen })
   if (error) {
     await borrarImagen(imagen)
     throw error
@@ -138,9 +140,11 @@ export async function analizarPrenda(id: string): Promise<string | undefined> {
 export async function corregirPrenda(
   prenda: PrendaGuardada,
   ficha: Ficha,
-  fotoUrl?: string, // Solo si ha cambiado.
+  foto?: Foto, // Solo si ha cambiado.
 ): Promise<void> {
-  const nueva = fotoUrl && (await copiarFoto(fotoUrl))
+  const nueva = foto && (await copiarFoto(foto))
+  // Al recortar la que ya estaba guardada, el enlace de la tienda sigue siendo el mismo.
+  const enlace = foto?.url === prenda.vista ? prenda.fotoUrl : foto?.url
   // Lo que se deja vacío se guarda como null: con undefined no cambiaría.
   const { error } = await supabase
     .from('prendas')
@@ -151,7 +155,7 @@ export async function corregirPrenda(
       marca: ficha.marca ?? null,
       modelo: ficha.modelo ?? null,
       detalle: ficha.detalle ?? null,
-      ...(fotoUrl && { foto_url: fotoUrl, imagen: nueva ?? null }),
+      ...(foto && { foto_url: enlace ?? null, imagen: nueva ?? null }),
       tipo: ficha.tipo ?? null,
       color_secundario: ficha.colorSecundario ?? null,
       temporadas: ficha.temporadas ?? null,
@@ -164,5 +168,5 @@ export async function corregirPrenda(
     await borrarImagen(nueva)
     throw error
   }
-  if (fotoUrl) await borrarImagen(prenda.imagen)
+  if (foto) await borrarImagen(prenda.imagen)
 }

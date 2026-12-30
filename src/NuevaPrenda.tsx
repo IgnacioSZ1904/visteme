@@ -4,6 +4,8 @@ import ElegirFoto from './ElegirFoto.tsx'
 import { BOTON, CAMPO, ENLACE, ERROR } from './estilos.ts'
 import { type Alta, COLORES, PUBLICOS, type Publico, validarAlta } from './prenda.ts'
 import { guardarPrenda } from './prendas.ts'
+import Recortar from './Recortar.tsx'
+import { type Foto, SinRecorte } from './recorte.ts'
 import SelectorTipo from './SelectorTipo.tsx'
 
 type Props = {
@@ -18,6 +20,7 @@ export default function NuevaPrenda({ paraInicial, alGuardar, alCancelar }: Prop
   const [conModelo, setConModelo] = useState(true)
   const [datos, setDatos] = useState({ ...VACIO, para: paraInicial ?? '' })
   const [alta, setAlta] = useState<Alta>() // Con datos válidos, a falta de elegir la foto.
+  const [elegida, setElegida] = useState<string>() // La foto, a falta de encuadrarla.
   const [errores, setErrores] = useState<Record<string, string>>({})
   const [guardando, setGuardando] = useState(false)
 
@@ -28,14 +31,19 @@ export default function NuevaPrenda({ paraInicial, alGuardar, alCancelar }: Prop
     className: CAMPO,
   })
 
-  async function guardar(prenda: Alta, fotoUrl?: string) {
+  async function guardar(prenda: Alta, foto?: Foto) {
     setGuardando(true)
     setErrores({})
     try {
-      alGuardar(await guardarPrenda(prenda, fotoUrl))
+      alGuardar(await guardarPrenda(prenda, foto))
     } catch (error) {
       console.error(error)
-      setErrores({ general: 'No se ha podido guardar. Inténtalo de nuevo.' })
+      setErrores({
+        general:
+          error instanceof SinRecorte
+            ? error.message
+            : 'No se ha podido guardar. Inténtalo de nuevo.',
+      })
       setGuardando(false)
     }
   }
@@ -50,26 +58,42 @@ export default function NuevaPrenda({ paraInicial, alGuardar, alCancelar }: Prop
   if (alta) {
     return (
       <>
-        <ElegirFoto
-          prenda={alta}
-          sinFoto="Guardar sin foto"
-          ocupado={guardando}
-          alElegir={(fotoUrl) => guardar(alta, fotoUrl)}
-          alSeguirSinFoto={() => guardar(alta)}
-        />
-        {errores.general && (
-          <p role="alert" className={ERROR}>
-            {errores.general}
-          </p>
+        {elegida && (
+          <Recortar
+            fotos={[elegida]}
+            boton="Guardar"
+            ocupado={guardando}
+            error={errores.general}
+            alUsar={(foto) => guardar(alta, foto)}
+            alVolver={() => {
+              setElegida(undefined)
+              setErrores({})
+            }}
+          />
         )}
-        <button
-          type="button"
-          onClick={() => setAlta(undefined)}
-          disabled={guardando}
-          className={ENLACE}
-        >
-          Cambiar los datos
-        </button>
+        {/* Se esconde en vez de quitarse, para no repetir la búsqueda al volver. */}
+        <div className={elegida ? 'hidden' : 'contents'}>
+          <ElegirFoto
+            prenda={alta}
+            sinFoto="Guardar sin foto"
+            ocupado={guardando}
+            alElegir={setElegida}
+            alSeguirSinFoto={() => guardar(alta)}
+          />
+          {errores.general && !elegida && (
+            <p role="alert" className={ERROR}>
+              {errores.general}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={() => setAlta(undefined)}
+            disabled={guardando}
+            className={ENLACE}
+          >
+            Cambiar los datos
+          </button>
+        </div>
       </>
     )
   }

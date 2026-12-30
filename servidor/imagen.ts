@@ -1,9 +1,11 @@
 import { isIP } from 'node:net'
 import sharp from 'sharp'
+import { esRecorte, type Recorte } from '../src/recorte.js'
 import { error, identificar } from './comun.js'
 
 const LADO = 800
 const MAXIMO_DESCARGA = 10_000_000
+const MAXIMO_PIXELES = 50_000_000
 const FORMATOS = ['jpeg', 'png', 'webp', 'heif', 'gif']
 
 // Solo direcciones públicas por https, para que nadie use el servidor para llegar a otros sitios.
@@ -41,11 +43,29 @@ async function descargar(enlace: string): Promise<Buffer> {
   throw new Error('Demasiadas redirecciones')
 }
 
-async function aWebp(datos: Uint8Array): Promise<Buffer> {
-  const imagen = sharp(datos, { limitInputPixels: 50_000_000 })
-  const { format } = await imagen.metadata()
-  if (!FORMATOS.includes(format)) throw new Error(`Formato no permitido: ${format}`)
+async function recortar(datos: Uint8Array, { x, y, ancho, alto }: Recorte): Promise<Buffer> {
+  const imagen = sharp(datos, { limitInputPixels: MAXIMO_PIXELES })
+  const { width, height } = (await imagen.metadata()).autoOrient // Como se ve, ya girada.
+  const left = Math.floor(x * width)
+  const top = Math.floor(y * height)
   return imagen
+    .rotate()
+    .extract({
+      left,
+      top,
+      width: Math.max(1, Math.min(Math.round(ancho * width), width - left)),
+      height: Math.max(1, Math.min(Math.round(alto * height), height - top)),
+    })
+    .png()
+    .toBuffer()
+}
+
+async function aWebp(datos: Uint8Array, recorte?: Recorte): Promise<Buffer> {
+  const { format } = await sharp(datos, { limitInputPixels: MAXIMO_PIXELES }).metadata()
+  if (!FORMATOS.includes(format)) throw new Error(`Formato no permitido: ${format}`)
+  return sharp(recorte ? await recortar(datos, recorte) : datos, {
+    limitInputPixels: MAXIMO_PIXELES,
+  })
     .rotate()
     .trim() // Sin los márgenes lisos, para que las prendas salgan a tamaños parecidos.
     .resize(LADO, LADO, { fit: 'inside', withoutEnlargement: true })
@@ -56,16 +76,20 @@ async function aWebp(datos: Uint8Array): Promise<Buffer> {
 // Copia la foto de una tienda en la carpeta de la persona y devuelve dónde ha quedado.
 // Si la tienda no la da, responde sin imagen: la prenda se guarda solo con el enlace.
 export async function guardarImagen(request: Request): Promise<Response> {
-  const { url } = ((await request.json().catch(() => null)) ?? {}) as { url?: unknown }
+  const { url, recorte } = ((await request.json().catch(() => null)) ?? {}) as {
+    url?: unknown
+    recorte?: unknown
+  }
   if (typeof url !== 'string' || url.length > 2000 || !URL.canParse(url)) {
     return error(400, 'Falta el enlace de la foto')
   }
+  if (recorte !== undefined && !esRecorte(recorte)) return error(400, 'El recorte no vale')
   const persona = await identificar(request)
   if (!persona) return error(401, 'Hay que iniciar sesión')
 
   let webp: Buffer
   try {
-    webp = await aWebp(await descargar(url))
+    webp = await aWebp(await descargar(url), recorte)
   } catch (e) {
     console.warn('No se ha podido copiar la foto:', e)
     return Response.json({})
