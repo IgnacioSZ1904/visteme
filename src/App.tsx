@@ -1,14 +1,13 @@
 import type { Session } from '@supabase/supabase-js'
 import { Fragment, useEffect, useState } from 'react'
 import Armario from './Armario.tsx'
-import { ENLACE } from './estilos.ts'
 import Login from './Login.tsx'
-import MisTallas from './MisTallas.tsx'
 import Outfits from './Outfits.tsx'
+import Perfil from './Perfil.tsx'
 import Sugerencias from './Sugerencias.tsx'
 import { supabase } from './supabase.ts'
 
-const SECCIONES = ['Outfits', 'Armario', 'Sugerencias', 'Mis tallas'] as const
+const SECCIONES = ['Outfits', 'Armario', 'Sugerencias', 'Perfil'] as const
 type Seccion = (typeof SECCIONES)[number]
 
 export default function App() {
@@ -47,18 +46,7 @@ export default function App() {
             />
           </div>
           {seccion === 'Sugerencias' && <Sugerencias usuario={sesion.user.id} />}
-          {seccion === 'Mis tallas' && (
-            <>
-              <MisTallas />
-              <button
-                type="button"
-                onClick={() => supabase.auth.signOut({ scope: 'local' })}
-                className={ENLACE}
-              >
-                Salir
-              </button>
-            </>
-          )}
+          {seccion === 'Perfil' && <Perfil usuario={sesion.user.id} />}
           <nav className="fixed inset-x-0 bottom-0 flex border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)]">
             {SECCIONES.map((nombre) => (
               <button

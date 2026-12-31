@@ -207,3 +207,10 @@ test('el servidor puede apuntar los tokens gastados', async () => {
     await db.exec('reset role')
   }
 })
+
+test('al recuperar una copia, el id de una prenda de otra cuenta da error de repetido', async () => {
+  const [{ id }] = (await como(ANA, 'select id from prendas')).rows as { id: string }[]
+  await expect(
+    como(LUIS, `insert into prendas (id, talla, tipo, color) values ('${id}', 'M', 'polo', 'azul')`),
+  ).rejects.toMatchObject({ code: '23505' })
+})

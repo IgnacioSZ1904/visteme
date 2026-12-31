@@ -22,6 +22,7 @@ vi.mock('./Outfits.tsx', () => ({
 }))
 vi.mock('./Sugerencias.tsx', () => ({ default: () => 'Aquí van las sugerencias' }))
 vi.mock('./MisTallas.tsx', () => ({ default: () => 'Aquí van las tallas' }))
+vi.mock('./CopiaArmario.tsx', () => ({ default: () => 'Aquí va la copia' }))
 
 function conSesion(sesion: object | null) {
   auth.onAuthStateChange.mockImplementation((avisar) => {
@@ -76,8 +77,8 @@ test('con sesión empieza en los outfits, cambia de sección y se puede salir', 
   ir('Sugerencias')
   expect(screen.getByText('Aquí van las sugerencias')).toBeInTheDocument()
 
-  ir('Mis tallas')
-  expect(screen.getByText(/Aquí van las tallas/)).toBeInTheDocument()
+  ir('Perfil')
+  expect(screen.getByText(/Aquí van las tallas/)).toHaveTextContent('Aquí va la copia')
   ir('Salir')
   expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
 })
