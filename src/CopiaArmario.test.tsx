@@ -7,14 +7,11 @@ const copias = vi.hoisted(() => ({ prepararCopia: vi.fn(), recuperarCopia: vi.fn
 vi.mock('./copias.ts', () => copias)
 
 const archivo = new File(['zip'], 'visteme-2026-12-31.zip')
-const alRecuperarTallas = vi.fn()
 const share = vi.fn()
 const pulsar = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 const elegir = () =>
   fireEvent.change(screen.getByLabelText('Recuperar una copia'), { target: { files: [archivo] } })
-const pintar = () =>
-  render(<CopiaArmario usuario="ana" alRecuperarTallas={alRecuperarTallas} />)
-const recuperado = { nuevas: 0, yaEstaban: 0, fallidas: 0, ilegibles: 0, sinFoto: 0, perfil: false }
+const pintar = () => render(<CopiaArmario usuario="ana" />)
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -85,15 +82,6 @@ test('al recuperar cuenta lo que ha pasado', async () => {
     'Recuperado: 1 prenda. Sin cambios, porque ya estaban: 11 prendas. Dañadas en el archivo: 1 prenda. Fotos que faltan en la copia: 3. También tus tallas.',
   )
   expect(copias.recuperarCopia).toHaveBeenCalledWith(archivo)
-  expect(alRecuperarTallas).toHaveBeenCalled()
-})
-
-test('si no vienen tallas, no se vuelven a cargar', async () => {
-  copias.recuperarCopia.mockResolvedValue({ ...recuperado, nuevas: 2 })
-  pintar()
-  elegir()
-  expect(await screen.findByText('Recuperado: 2 prendas.')).toBeInTheDocument()
-  expect(alRecuperarTallas).not.toHaveBeenCalled()
 })
 
 test.each([

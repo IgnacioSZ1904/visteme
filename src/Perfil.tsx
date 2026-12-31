@@ -1,23 +1,61 @@
-import { useState } from 'react'
+import type { User } from '@supabase/supabase-js'
+import { useLayoutEffect, useState } from 'react'
+import CabeceraPerfil from './CabeceraPerfil.tsx'
 import CopiaArmario from './CopiaArmario.tsx'
 import { ENLACE } from './estilos.ts'
 import MisTallas from './MisTallas.tsx'
 import { supabase } from './supabase.ts'
 
-export default function Perfil({ usuario }: { usuario: string }) {
-  const [recuperadas, setRecuperadas] = useState(0) // Para volver a cargar las tallas.
+const OPCIONES = ['Mis tallas', 'Copia de tu armario'] as const
+type Opcion = (typeof OPCIONES)[number]
+
+const FILA = 'flex w-full items-center justify-between px-4 py-4 text-left'
+
+export default function Perfil({ usuario }: { usuario: User }) {
+  const [abierta, setAbierta] = useState<Opcion>()
+
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [abierta])
 
   return (
-    <>
-      <MisTallas key={recuperadas} />
-      <CopiaArmario usuario={usuario} alRecuperarTallas={() => setRecuperadas((n) => n + 1)} />
-      <button
-        type="button"
-        onClick={() => supabase.auth.signOut({ scope: 'local' })}
-        className={ENLACE}
-      >
-        Salir
-      </button>
-    </>
+    <div className="flex w-full max-w-sm flex-1 flex-col gap-4">
+      {abierta ? (
+        <button
+          type="button"
+          onClick={() => setAbierta(undefined)}
+          className={`${ENLACE} self-start pl-0`}
+        >
+          Volver al perfil
+        </button>
+      ) : (
+        <>
+          <CabeceraPerfil usuario={usuario} />
+          <ul className="divide-y divide-stone-200 rounded-2xl bg-white shadow-sm">
+            {OPCIONES.map((opcion) => (
+              <li key={opcion}>
+                <button type="button" onClick={() => setAbierta(opcion)} className={FILA}>
+                  {opcion}
+                  <span aria-hidden="true" className="text-xl text-stone-400">
+                    ›
+                  </span>
+                </button>
+              </li>
+            ))}
+            <li>
+              <button
+                type="button"
+                onClick={() => supabase.auth.signOut({ scope: 'local' })}
+                className={`${FILA} text-red-700`}
+              >
+                Salir
+              </button>
+            </li>
+          </ul>
+        </>
+      )}
+      {abierta === 'Mis tallas' && <MisTallas />}
+      {abierta === 'Copia de tu armario' && <CopiaArmario usuario={usuario.id} />}
+    </div>
   )
 }

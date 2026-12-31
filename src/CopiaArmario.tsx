@@ -5,15 +5,10 @@ import { BOTON, ERROR } from './estilos.ts'
 import { recordado, recordar } from './recordar.ts'
 import { haceCuanto, hoy } from './uso.ts'
 
-type Props = {
-  usuario: string
-  alRecuperarTallas: () => void
-}
-
 const SECUNDARIO =
   'w-full rounded-full border border-stone-900 px-6 py-3 text-center font-medium has-disabled:opacity-50'
 
-export default function CopiaArmario({ usuario, alRecuperarTallas }: Props) {
+export default function CopiaArmario({ usuario }: { usuario: string }) {
   const clave = `copia-${usuario}`
   const [ultima, setUltima] = useState(() => recordado<string>(clave)[0])
   const [ocupado, setOcupado] = useState<'preparando' | 'recuperando'>()
@@ -59,7 +54,6 @@ export default function CopiaArmario({ usuario, alRecuperarTallas }: Props) {
     if (!archivo) return
     void hacer('recuperando', async () => {
       const resultado = await recuperarCopia(archivo)
-      if (resultado.perfil) alRecuperarTallas()
       setMensaje(resumen(resultado))
       const { fallidas } = resultado
       if (fallidas > 0) {
@@ -69,7 +63,7 @@ export default function CopiaArmario({ usuario, alRecuperarTallas }: Props) {
   }
 
   return (
-    <section className="flex w-full max-w-sm flex-col gap-4 border-t border-stone-200 pt-6 text-left">
+    <section className="flex w-full max-w-sm flex-col gap-4 text-left">
       <h2 className="text-xl font-semibold">Copia de tu armario</h2>
       <p className="text-stone-600">
         Guarda en un archivo tus prendas, sus fotos y tus tallas. Al recuperarlo se añade lo que

@@ -46,7 +46,7 @@ export default function App() {
             />
           </div>
           {seccion === 'Sugerencias' && <Sugerencias usuario={sesion.user.id} />}
-          {seccion === 'Perfil' && <Perfil usuario={sesion.user.id} />}
+          {seccion === 'Perfil' && <Perfil usuario={sesion.user} />}
           <nav className="fixed inset-x-0 bottom-0 flex border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)]">
             {SECCIONES.map((nombre) => (
               <button

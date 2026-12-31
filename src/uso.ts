@@ -39,3 +39,16 @@ export function conUso<T extends ConUsos>(prenda: T, dia: string, puesta: boolea
   const otros = prenda.usos.filter((d) => d !== dia)
   return { ...prenda, usos: puesta ? [...otros, dia] : otros }
 }
+
+export function estadisticas<T extends ConUsos & { archivada: boolean; valoracion?: number }>(
+  prendas: T[],
+) {
+  const enUso = prendas.filter((p) => !p.archivada)
+  const [primera] = enUso.toSorted((a, b) => b.usos.length - a.usos.length)
+  return {
+    prendas: enUso.length,
+    dias: new Set(prendas.flatMap((p) => p.usos)).size,
+    conCincoEstrellas: enUso.filter((p) => p.valoracion === 5).length,
+    masPuesta: primera?.usos.length > 0 ? primera : undefined,
+  }
+}

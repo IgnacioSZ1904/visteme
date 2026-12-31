@@ -6,7 +6,6 @@ const auth = vi.hoisted(() => ({
   initialize: vi.fn(),
   onAuthStateChange: vi.fn(),
   signInWithOAuth: vi.fn(),
-  signOut: vi.fn(),
 }))
 vi.mock('./supabase.ts', () => ({ supabase: { auth } }))
 vi.mock('./Armario.tsx', () => ({
@@ -21,8 +20,7 @@ vi.mock('./Outfits.tsx', () => ({
   default: ({ idFija }: { idFija?: string }) => `Aquí van los outfits${idFija ? ` con ${idFija}` : ''}`,
 }))
 vi.mock('./Sugerencias.tsx', () => ({ default: () => 'Aquí van las sugerencias' }))
-vi.mock('./MisTallas.tsx', () => ({ default: () => 'Aquí van las tallas' }))
-vi.mock('./CopiaArmario.tsx', () => ({ default: () => 'Aquí va la copia' }))
+vi.mock('./Perfil.tsx', () => ({ default: () => 'Aquí va el perfil' }))
 
 function conSesion(sesion: object | null) {
   auth.onAuthStateChange.mockImplementation((avisar) => {
@@ -57,7 +55,7 @@ test('el botón de entrar abre Google', () => {
   })
 })
 
-test('con sesión empieza en los outfits, cambia de sección y se puede salir', () => {
+test('con sesión empieza en los outfits, cambia de sección', () => {
   window.scrollTo = vi.fn()
   conSesion({ user: { id: '1' } })
   render(<App />)
@@ -78,9 +76,7 @@ test('con sesión empieza en los outfits, cambia de sección y se puede salir', 
   expect(screen.getByText('Aquí van las sugerencias')).toBeInTheDocument()
 
   ir('Perfil')
-  expect(screen.getByText(/Aquí van las tallas/)).toHaveTextContent('Aquí va la copia')
-  ir('Salir')
-  expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
+  expect(screen.getByText('Aquí va el perfil')).toBeInTheDocument()
 })
 
 test.each([
