@@ -3,10 +3,10 @@ import { COLORES, type Color, PUBLICOS, type Tipo, TIPOS } from '../src/prenda.j
 import { SUGERENCIAS, type Sugerencia } from '../src/sugerencia.js'
 import { type Elegible, leerArmario, MAXIMO, repartir } from './armario.js'
 import { error, identificar, variable } from './comun.js'
+import { errorDeLimite } from './cupo.js'
 import {
   elegirEnTiendas,
   LimiteAgotado,
-  mensajeDeLimite,
   MODELO,
   MODELO_OUTFITS,
   proponerCompras,
@@ -61,7 +61,7 @@ export async function sugerencias(request: Request): Promise<Response> {
     console.error('Ninguna sugerencia vale', JSON.stringify(propuesta.respuesta))
     return error(502, 'No he encontrado nada que te encaje. Prueba otra vez.')
   } catch (e) {
-    if (e instanceof LimiteAgotado) return error(429, mensajeDeLimite(e))
+    if (e instanceof LimiteAgotado) return errorDeLimite(e)
     if (e instanceof BusquedasAgotadas) {
       return error(429, 'Se han agotado las búsquedas en tiendas. Prueba más tarde.')
     }

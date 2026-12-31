@@ -1,15 +1,20 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { olvidarAgotados } from './cupos.ts'
 import Sugerencias from './Sugerencias.tsx'
 
-const { cargarPrendas, cargarPerfil, llamar } = vi.hoisted(() => ({
+const { cargarPrendas, cargarPerfil, llamar, cupo } = vi.hoisted(() => ({
   cargarPrendas: vi.fn(),
   cargarPerfil: vi.fn(),
   llamar: vi.fn(),
+  cupo: vi.fn(),
 }))
 vi.mock('./prendas.ts', () => ({ cargarPrendas }))
 vi.mock('./perfiles.ts', () => ({ cargarPerfil }))
-vi.mock('./llamar.ts', () => ({ llamar }))
+vi.mock('./llamar.ts', () => ({
+  llamar: (ruta: string, ...resto: unknown[]) =>
+    ruta === '/api/cupo' ? cupo() : llamar(ruta, ...resto),
+}))
 
 const prenda = (id: string, tipo: string, mas = {}) => ({
   id,
@@ -41,6 +46,8 @@ async function abrir(usuario = 'ana') {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  olvidarAgotados()
+  cupo.mockResolvedValue({ error: 'No se sabe' })
   localStorage.clear()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   cargarPrendas.mockResolvedValue([prenda('v', 'vaquero'), prenda('c', 'camisa', { archivada: true })])
@@ -102,4 +109,13 @@ test('sin ropa, dice que hay que añadirla', async () => {
   render(<Sugerencias usuario="ana" />)
   expect(await screen.findByText(/Añade alguna prenda/)).toBeInTheDocument()
   expect(screen.queryByRole('button')).not.toBeInTheDocument()
+})
+
+test('sin búsquedas suficientes no deja pedir', async () => {
+  cupo.mockResolvedValue({
+    datos: { outfits: { quedan: 8, parte: 0.1 }, busquedas: { quedan: 2, parte: 0.002 } },
+  })
+  await abrir()
+  expect(await screen.findByText(/agotado las búsquedas/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Sugerir prendas' })).toBeDisabled()
 })

@@ -2,7 +2,8 @@ import { compatibles, esConjunto, type Outfit, PROPUESTAS, queFalta } from '../s
 import { ESTILOS, type Estilo, TIPOS } from '../src/prenda.js'
 import { type Elegible, leerArmario, MAXIMO, repartir } from './armario.js'
 import { error, identificar, variable } from './comun.js'
-import { LimiteAgotado, mensajeDeLimite, MODELO_OUTFITS, proponerOutfits } from './groq.js'
+import { errorDeLimite } from './cupo.js'
+import { LimiteAgotado, MODELO_OUTFITS, proponerOutfits } from './groq.js'
 import { apuntarTokens } from './uso.js'
 
 // Propone outfits con la ropa de la persona. Si fija una prenda, todos la llevan.
@@ -42,7 +43,7 @@ export async function outfits(request: Request): Promise<Response> {
       variable('GROQ_API_KEY'),
     )
   } catch (e) {
-    if (e instanceof LimiteAgotado) return error(429, mensajeDeLimite(e))
+    if (e instanceof LimiteAgotado) return errorDeLimite(e)
     console.error(e)
     return error(502, 'La IA no ha podido proponer nada. Prueba más tarde.')
   }

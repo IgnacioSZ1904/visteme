@@ -1,7 +1,8 @@
+import type { Cupo } from '../src/cupo.js'
 import { TIENDAS, tiendaDe } from './tiendas.js'
 
 // Todo lo que depende del buscador está en este archivo.
-const URL_TAVILY = 'https://api.tavily.com/search'
+const URL_TAVILY = 'https://api.tavily.com'
 const MAXIMO = 12
 
 // Fotos hechas por particulares: ni son de catálogo ni conviene enlazarlas.
@@ -16,7 +17,7 @@ type Imagen = string | { url: string }
 type Resultado = { title?: string; url?: string; content?: string; images?: Imagen[] }
 
 async function preguntar(clave: string, busqueda: object) {
-  const r = await fetch(URL_TAVILY, {
+  const r = await fetch(`${URL_TAVILY}/search`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${clave}`, 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(20_000),
@@ -103,4 +104,29 @@ function esFotoDePrenda(enlace: string): boolean {
     !SERVIDORES_SEGUNDA_MANO.test(url.hostname) &&
     !ADORNO.test(url.pathname)
   )
+}
+
+const RATO = 5 * 60 * 1000
+let ultimo: { cupo: Cupo; cuando: number } | undefined
+
+// Lo que queda del cupo del mes. Se guarda un rato, porque Tavily limita también esta consulta.
+export async function busquedasDelMes(clave: string): Promise<Cupo | undefined> {
+  if (ultimo && Date.now() - ultimo.cuando < RATO) return ultimo.cupo
+  try {
+    const r = await fetch(`${URL_TAVILY}/usage`, {
+      headers: { Authorization: `Bearer ${clave}` },
+      signal: AbortSignal.timeout(5_000),
+    })
+    if (!r.ok) throw new Error(`Tavily ha respondido ${r.status}`)
+    const { account } = (await r.json()) as {
+      account?: { plan_usage?: number; plan_limit?: number | null }
+    }
+    if (!account?.plan_limit) return undefined
+    const quedan = Math.max(0, account.plan_limit - (account.plan_usage ?? 0))
+    ultimo = { cupo: { quedan, parte: quedan / account.plan_limit }, cuando: Date.now() }
+    return ultimo.cupo
+  } catch (e) {
+    console.error('No se sabe cuántas búsquedas quedan', e)
+    return undefined
+  }
 }

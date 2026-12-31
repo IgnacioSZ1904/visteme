@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { apuntarAgotado, useCupo } from './cupos.ts'
 import ElegirPrenda from './ElegirPrenda.tsx'
 import { BOTON, ENLACE, ERROR } from './estilos.ts'
 import ImagenOutfit from './ImagenOutfit.tsx'
@@ -24,6 +25,7 @@ export default function Outfits({ usuario, idFija, alFijar }: Props) {
   const [eligiendo, setEligiendo] = useState(false)
   const [pidiendo, setPidiendo] = useState(false)
   const [error, setError] = useState('')
+  const cupo = useCupo('outfits')
   const seccion = useRef<HTMLElement>(null)
   const recienPedidos = useRef(false)
 
@@ -55,7 +57,9 @@ export default function Outfits({ usuario, idFija, alFijar }: Props) {
     setPidiendo(true)
     const r = await pedirOutfits(plan, fija?.id)
     setPidiendo(false)
-    if (r.error !== undefined) return setError(r.error)
+    const sinCupo = apuntarAgotado(r)
+    void cupo.actualizar()
+    if (r.error !== undefined) return setError(sinCupo ? '' : r.error)
     recordarOutfits(usuario, r.datos.outfits)
     recienPedidos.current = true
     setOutfits(r.datos.outfits)
@@ -156,10 +160,13 @@ export default function Outfits({ usuario, idFija, alFijar }: Props) {
             </button>
           )}
           {faltaConFija && <p>Para combinarla te falta {faltaConFija}.</p>}
+          {cupo.aviso && (
+            <p className="rounded-xl bg-amber-100 px-4 py-2 text-left">{cupo.aviso}</p>
+          )}
           <button
             type="button"
             onClick={pedir}
-            disabled={pidiendo || faltaConFija !== undefined}
+            disabled={pidiendo || faltaConFija !== undefined || cupo.agotado}
             className={BOTON}
           >
             {pidiendo ? 'Eligiendo tu ropa…' : '¿Qué me pongo?'}

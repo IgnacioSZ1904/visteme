@@ -1,15 +1,20 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { olvidarAgotados } from './cupos.ts'
 import Outfits from './Outfits.tsx'
 
-const { cargarPrendas, marcarUso, llamar } = vi.hoisted(() => ({
+const { cargarPrendas, marcarUso, llamar, cupo } = vi.hoisted(() => ({
   cargarPrendas: vi.fn(),
   marcarUso: vi.fn(),
   llamar: vi.fn(),
+  cupo: vi.fn(),
 }))
 vi.mock('./prendas.ts', () => ({ cargarPrendas, marcarUso }))
-vi.mock('./llamar.ts', () => ({ llamar }))
+vi.mock('./llamar.ts', () => ({
+  llamar: (ruta: string, ...resto: unknown[]) =>
+    ruta === '/api/cupo' ? cupo() : llamar(ruta, ...resto),
+}))
 
 const prenda = (id: string, tipo: string, mas = {}) => ({
   id,
@@ -43,6 +48,8 @@ async function abrir(fija?: string) {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  olvidarAgotados()
+  cupo.mockResolvedValue({ error: 'No se sabe' })
   localStorage.clear()
   window.scrollTo = vi.fn()
   Element.prototype.scrollIntoView = vi.fn()
@@ -182,4 +189,42 @@ test('si no se puede apuntar, lo dice', async () => {
   pulsar('Me lo pongo hoy')
   expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido apuntar')
   expect(screen.getByRole('button', { name: 'Me lo pongo hoy' })).toBeEnabled()
+})
+
+test('avisa si queda poca IA y la cifra se actualiza al pedir', async () => {
+  cupo.mockResolvedValueOnce({ datos: { outfits: { quedan: 8, parte: 0.1 } } })
+  cupo.mockResolvedValueOnce({ datos: { outfits: { quedan: 7, parte: 0.09 } } })
+  await abrir()
+  expect(await screen.findByText(/Queda poca.*unas 8 peticiones/)).toBeInTheDocument()
+  pulsar('¿Qué me pongo?')
+  expect(await screen.findByText(/unas 7 peticiones/)).toBeInTheDocument()
+})
+
+test('si está agotada no deja pedir y dice cuándo volver', async () => {
+  cupo.mockResolvedValue({ datos: { outfits: { quedan: 0, parte: 0, espera: 1100 } } })
+  await abrir()
+  expect(await screen.findByText(/Vuelve en unos 20 minutos/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '¿Qué me pongo?' })).toBeDisabled()
+})
+
+test('si el proveedor dice que se ha agotado, manda sobre el cálculo, también al volver', async () => {
+  cupo.mockImplementation(async () => ({ datos: { outfits: { quedan: 50, parte: 0.7 } } }))
+  llamar.mockResolvedValue({ error: 'Se ha agotado.', espera: 3000, cupo: 'outfits' })
+  await abrir()
+  pulsar('¿Qué me pongo?')
+  expect(await screen.findByText(/Vuelve en unos 50 minutos/)).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+  cleanup()
+  await abrir()
+  await screen.findByText(/Vuelve en/)
+  expect(screen.getByRole('button', { name: '¿Qué me pongo?' })).toBeDisabled()
+})
+
+test('con el límite por minuto basta con el error', async () => {
+  llamar.mockResolvedValue({ error: 'Espera un par de minutos.', espera: 30, cupo: 'outfits' })
+  await abrir()
+  pulsar('¿Qué me pongo?')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Espera')
+  expect(screen.getByRole('button', { name: '¿Qué me pongo?' })).toBeEnabled()
 })

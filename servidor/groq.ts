@@ -312,10 +312,12 @@ type Respuesta = { respuesta: unknown; tokens: number }
 
 export class LimiteAgotado extends Error {
   espera: number // Segundos hasta poder volver a pedir.
+  modelo: string
 
-  constructor(espera: number) {
+  constructor(espera: number, modelo: string) {
     super()
     this.espera = espera
+    this.modelo = modelo
   }
 }
 
@@ -330,7 +332,10 @@ const formato = (name: string, schema: object) => ({
   json_schema: { name, strict: true, schema },
 })
 
-async function preguntar(clave: string, peticion: object): Promise<Respuesta> {
+async function preguntar(
+  clave: string,
+  peticion: { model: string } & Record<string, unknown>,
+): Promise<Respuesta> {
   const r = await fetch(URL_GROQ, {
     method: 'POST',
     headers: { Authorization: `Bearer ${clave}`, 'Content-Type': 'application/json' },
@@ -338,7 +343,9 @@ async function preguntar(clave: string, peticion: object): Promise<Respuesta> {
     body: JSON.stringify(peticion),
   })
 
-  if (r.status === 429) throw new LimiteAgotado(Number(r.headers.get('retry-after') ?? Infinity))
+  if (r.status === 429) {
+    throw new LimiteAgotado(Number(r.headers.get('retry-after') ?? Infinity), peticion.model)
+  }
   if (!r.ok) throw new Error(`Groq ha respondido ${r.status}: ${await r.text()}`)
 
   const datos = (await r.json()) as {

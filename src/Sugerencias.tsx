@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { apuntarAgotado, useCupo } from './cupos.ts'
 import { BOTON, CAMPO, ERROR } from './estilos.ts'
 import ImagenPrenda from './ImagenPrenda.tsx'
 import type { Perfil } from './perfil.ts'
@@ -16,6 +17,7 @@ export default function Sugerencias({ usuario }: { usuario: string }) {
   const [tipo, setTipo] = useState<Tipo>()
   const [pidiendo, setPidiendo] = useState(false)
   const [error, setError] = useState('')
+  const cupo = useCupo('outfits', 'prendas', 'busquedas')
 
   useEffect(() => {
     cargarPrendas().then(setPrendas, (e) => {
@@ -32,7 +34,9 @@ export default function Sugerencias({ usuario }: { usuario: string }) {
     setPidiendo(true)
     const r = await pedirSugerencias(tipo)
     setPidiendo(false)
-    if (r.error !== undefined) return setError(r.error)
+    const sinCupo = apuntarAgotado(r)
+    void cupo.actualizar()
+    if (r.error !== undefined) return setError(sinCupo ? '' : r.error)
     recordarSugerencias(usuario, r.datos.sugerencias)
     setSugerencias(r.datos.sugerencias)
   }
@@ -55,7 +59,15 @@ export default function Sugerencias({ usuario }: { usuario: string }) {
               className={CAMPO}
             />
           </label>
-          <button type="button" onClick={pedir} disabled={pidiendo} className={BOTON}>
+          {cupo.aviso && (
+            <p className="rounded-xl bg-amber-100 px-4 py-2 text-left">{cupo.aviso}</p>
+          )}
+          <button
+            type="button"
+            onClick={pedir}
+            disabled={pidiendo || cupo.agotado}
+            className={BOTON}
+          >
             {pidiendo ? 'Mirando en las tiendas…' : 'Sugerir prendas'}
           </button>
         </>

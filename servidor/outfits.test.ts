@@ -199,7 +199,9 @@ test.each([
   groq.mockResolvedValue(new Response('', { status: 429, headers }))
   const r = await pedir()
   expect(r.status).toBe(429)
-  expect((await r.json()).error).toMatch(mensaje)
+  const { error, espera, cupo } = await r.json()
+  expect(error).toMatch(mensaje)
+  expect({ espera, cupo }).toEqual({ espera: Number(headers['retry-after']), cupo: 'outfits' })
 })
 
 test('con una prenda fijada, el LLM la recibe la primera y sin otras de su zona', async () => {

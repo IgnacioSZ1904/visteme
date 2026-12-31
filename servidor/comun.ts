@@ -8,8 +8,8 @@ export function variable(nombre: string): string {
   return valor
 }
 
-export function error(estado: number, mensaje: string) {
-  return Response.json({ error: mensaje }, { status: estado })
+export function error(estado: number, mensaje: string, mas: object = {}) {
+  return Response.json({ error: mensaje, ...mas }, { status: estado })
 }
 
 // El cliente actúa con la sesión de la persona, así que solo llega a sus prendas.
