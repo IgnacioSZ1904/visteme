@@ -39,7 +39,10 @@ export default function Login() {
 
   return (
     <>
-      <p className="text-stone-600">Tu armario, siempre contigo.</p>
+      <p className="max-w-sm text-stone-600">
+        Tu armario, siempre contigo. Guarda tu ropa y te propone qué ponerte, sin repetir, y qué
+        prendas le vendrían bien.
+      </p>
       <button
         type="button"
         onClick={entrar}
@@ -48,6 +51,13 @@ export default function Login() {
       >
         Entrar con Google
       </button>
+      <p className="max-w-sm text-sm text-stone-600">
+        Al entrar confirmas que tienes 14 años o más y que has leído la página de{' '}
+        <a href="/privacidad" className="underline">
+          privacidad y cookies
+        </a>
+        .
+      </p>
       {error && (
         <p role="alert" className="text-red-700">
           {error}

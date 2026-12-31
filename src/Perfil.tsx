@@ -1,5 +1,6 @@
 import type { User } from '@supabase/supabase-js'
 import { useLayoutEffect, useState } from 'react'
+import BorrarCuenta from './BorrarCuenta.tsx'
 import CabeceraPerfil from './CabeceraPerfil.tsx'
 import CopiaArmario from './CopiaArmario.tsx'
 import { ENLACE } from './estilos.ts'
@@ -7,7 +8,7 @@ import MisTallas from './MisTallas.tsx'
 import { supabase } from './supabase.ts'
 import UsoIA from './UsoIA.tsx'
 
-const OPCIONES = ['Mis tallas', 'Copia de tu armario', 'Uso de la IA'] as const
+const OPCIONES = ['Mis tallas', 'Copia de tu armario', 'Uso de la IA', 'Borrar cuenta'] as const
 type Opcion = (typeof OPCIONES)[number]
 
 const FILA = 'flex w-full items-center justify-between px-4 py-4 text-left'
@@ -44,6 +45,14 @@ export default function Perfil({ usuario }: { usuario: User }) {
               </li>
             ))}
             <li>
+              <a href="/privacidad" className={FILA}>
+                Privacidad y cookies
+                <span aria-hidden="true" className="text-xl text-stone-400">
+                  ›
+                </span>
+              </a>
+            </li>
+            <li>
               <button
                 type="button"
                 onClick={() => supabase.auth.signOut({ scope: 'local' })}
@@ -58,6 +67,12 @@ export default function Perfil({ usuario }: { usuario: User }) {
       {abierta === 'Mis tallas' && <MisTallas />}
       {abierta === 'Copia de tu armario' && <CopiaArmario usuario={usuario.id} />}
       {abierta === 'Uso de la IA' && <UsoIA />}
+      {abierta === 'Borrar cuenta' && (
+        <BorrarCuenta
+          usuario={usuario.id}
+          alIrACopia={() => setAbierta('Copia de tu armario')}
+        />
+      )}
     </div>
   )
 }

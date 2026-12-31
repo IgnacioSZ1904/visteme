@@ -1,7 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
 import { SIN_SESION_GUARDADA, variable } from './comun.js'
 
-const conPermisos = () =>
+// Con todos los permisos: solo para lo que la persona no puede hacer con su sesión.
+export const conPermisos = () =>
   createClient(
     variable('VITE_SUPABASE_URL'),
     variable('SUPABASE_SECRET_KEY'),

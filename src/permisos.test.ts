@@ -214,3 +214,18 @@ test('al recuperar una copia, el id de una prenda de otra cuenta da error de rep
     como(LUIS, `insert into prendas (id, talla, tipo, color) values ('${id}', 'M', 'polo', 'azul')`),
   ).rejects.toMatchObject({ code: '23505' })
 })
+
+test('al borrar la cuenta se borra lo suyo, y su gasto se queda sin dueño', async () => {
+  const EVA = '00000000-0000-0000-0000-00000000000f'
+  await db.exec(`insert into auth.users values ('${EVA}')`)
+  await como(EVA, "insert into prendas (talla, tipo, color) values ('M', 'polo', 'azul')")
+  await como(EVA, "insert into usos select id, '2026-12-30' from prendas")
+  await db.exec(`insert into uso_llm (user_id, modelo, tokens) values ('${EVA}', 'eva', 700)`)
+
+  await db.exec(`delete from auth.users where id = '${EVA}'`)
+  expect((await db.query('select user_id from prendas')).rows).toEqual([{ user_id: ANA }])
+  expect((await db.query('select * from usos')).rows).toEqual([])
+  expect((await db.query("select user_id, tokens from uso_llm where modelo = 'eva'")).rows).toEqual([
+    { user_id: null, tokens: 700 },
+  ])
+})

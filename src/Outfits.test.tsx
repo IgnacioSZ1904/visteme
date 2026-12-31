@@ -64,7 +64,8 @@ test('pido con un plan y paso de uno a otro sin volver a pedir', async () => {
   pulsar('elegante')
   pulsar('¿Qué me pongo?')
   expect(await screen.findByText('Azul con azul.')).toBeInTheDocument()
-  expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1)
+  // El efecto que baja hasta ellos va después de pintarlos.
+  await vi.waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1))
   expect(llamar).toHaveBeenCalledWith('/api/outfits', { plan: 'elegante' }, expect.anything())
   const imagen = within(screen.getByRole('region', { name: 'Outfit' }))
   expect(imagen.getByRole('button', { name: /camisa/ })).toBeInTheDocument()

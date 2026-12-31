@@ -3,6 +3,13 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
 
+// La página de privacidad tiene que decir quién es el responsable y cómo escribirle.
+if (process.env.VERCEL_ENV === 'production') {
+  for (const nombre of ['VITE_CONTACT_NAME', 'VITE_CONTACT_EMAIL']) {
+    if (!process.env[nombre]) throw new Error(`Falta la variable de entorno ${nombre}`)
+  }
+}
+
 export default defineConfig({
   plugins: [
     react(),

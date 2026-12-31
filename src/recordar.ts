@@ -14,3 +14,10 @@ export function recordado<T>(clave: string): T[] {
     return []
   }
 }
+
+// Todas las claves acaban con el id de la persona.
+export function olvidar(usuario: string) {
+  for (const clave of Object.keys(localStorage)) {
+    if (clave.endsWith(`-${usuario}`)) localStorage.removeItem(clave)
+  }
+}

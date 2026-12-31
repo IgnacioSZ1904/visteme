@@ -38,6 +38,10 @@ npx supabase@3 db push --remote
 | Función | Qué hace | Variables de entorno |
 | --- | --- | --- |
 | `api/fotos.ts` | Busca fotos de la prenda con Tavily. La app guarda solo el enlace | `TAVILY_API_KEY` |
+| `api/borrar-cuenta.ts` | Borra la cuenta y todo lo suyo | `SUPABASE_SECRET_KEY` |
 | `api/analizar.ts` | Propone tipo, temporadas y estilos con Groq | `GROQ_API_KEY`, `SUPABASE_SECRET_KEY` |
+
+`VITE_CONTACT_NAME` y `VITE_CONTACT_EMAIL` salen en la página de privacidad y son obligatorias para
+publicar.
 
 No funcionan con `npm run dev`: ahí la prenda se guarda sin foto y con los datos pendientes.
