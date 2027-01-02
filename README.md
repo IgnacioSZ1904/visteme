@@ -1,6 +1,6 @@
 # Visteme
 
-Armario virtual para iPhone (PWA) que propone outfits con tu ropa.
+Armario virtual para iPhone (PWA) que propone conjuntos con tu ropa.
 
 Hecho con React, TypeScript, Vite, Tailwind, Supabase y Vitest.
 

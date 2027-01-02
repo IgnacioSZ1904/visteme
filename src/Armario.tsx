@@ -2,10 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import BarraFiltros from './BarraFiltros.tsx'
 import { BOTON, ENLACE, ERROR } from './estilos.ts'
 import { filtrar, SIN_FILTROS } from './filtros.ts'
+import Guia from './Guia.tsx'
 import ImagenPrenda from './ImagenPrenda.tsx'
 import NuevaPrenda from './NuevaPrenda.tsx'
 import { estaPendiente } from './prenda.ts'
 import { analizarPrenda, cargarPrendas, type PrendaGuardada } from './prendas.ts'
+import { recordado, recordar } from './recordar.ts'
 import RevisarPrenda from './RevisarPrenda.tsx'
 
 type Vista =
@@ -14,17 +16,20 @@ type Vista =
   | { nombre: 'prenda'; id: string; recienAnadida: boolean }
 
 type Props = {
+  usuario: string
   activo: boolean // Si se está viendo.
   alCombinar: (id: string) => void
 }
 
-export default function Armario({ activo, alCombinar }: Props) {
+export default function Armario({ usuario, activo, alCombinar }: Props) {
   const [prendas, setPrendas] = useState<PrendaGuardada[]>()
   const [vista, setVista] = useState<Vista>({ nombre: 'lista' })
   const [archivadas, setArchivadas] = useState(false)
   const [filtros, setFiltros] = useState(SIN_FILTROS)
   const [analizando, setAnalizando] = useState<string>()
   const [error, setError] = useState('')
+  const claveGuia = `guia-${usuario}`
+  const [guiaVista, setGuiaVista] = useState(() => recordado(claveGuia).length > 0)
   const alturaLista = useRef(0)
 
   // Cada pantalla empieza arriba, y la lista vuelve a donde estaba.
@@ -35,6 +40,11 @@ export default function Armario({ activo, alCombinar }: Props) {
   function salirDeLista(nueva: Vista) {
     alturaLista.current = window.scrollY
     setVista(nueva)
+  }
+
+  function cerrarGuia() {
+    recordar(claveGuia, ['vista'])
+    setGuiaVista(true)
   }
 
   function avisarDeCarga(e: unknown) {
@@ -111,6 +121,16 @@ export default function Armario({ activo, alCombinar }: Props) {
 
   return (
     <div className="flex w-full max-w-sm flex-col gap-4">
+      {prendas?.length === 0 && !guiaVista && (
+        <Guia
+          final="Añadir mi primera prenda"
+          alSaltar={cerrarGuia}
+          alTerminar={() => {
+            cerrarGuia()
+            salirDeLista({ nombre: 'nueva' })
+          }}
+        />
+      )}
       {archivadas ? (
         <h2 className="text-left text-xl font-semibold">Archivadas</h2>
       ) : (
@@ -120,7 +140,7 @@ export default function Armario({ activo, alCombinar }: Props) {
           disabled={analizando !== undefined}
           className={BOTON}
         >
-          Añadir prenda
+          {prendas?.length === 0 ? 'Añadir primera prenda' : 'Añadir prenda'}
         </button>
       )}
       {error && (
@@ -131,7 +151,11 @@ export default function Armario({ activo, alCombinar }: Props) {
       {!prendas && !error && <p className="text-stone-600">Cargando…</p>}
       {deEstaLista?.length === 0 && (
         <p className="text-stone-600">
-          {archivadas ? 'No tienes prendas archivadas.' : 'Tu armario está vacío.'}
+          {archivadas
+            ? 'No tienes prendas archivadas.'
+            : prendas?.length === 0
+              ? 'Todavía no has añadido ninguna prenda.'
+              : 'Todas tus prendas están archivadas.'}
         </p>
       )}
       {deEstaLista && deEstaLista.length > 0 && (

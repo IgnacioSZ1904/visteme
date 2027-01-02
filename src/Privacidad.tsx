@@ -24,10 +24,10 @@ export default function Privacidad() {
   return (
     <main className="mx-auto flex max-w-prose flex-col gap-6 bg-stone-50 p-6 pb-16 text-stone-900">
       <a href="/" className="text-stone-600 underline">
-        Volver a Visteme
+        Volver a Vísteme
       </a>
       <h1 className="text-3xl font-semibold">Privacidad y cookies</h1>
-      <p className="text-sm text-stone-600">Última actualización: 31 de diciembre de 2026</p>
+      <p className="text-sm text-stone-600">Última actualización: 2 de enero de 2027</p>
 
       <section className="flex flex-col gap-2 rounded-2xl bg-white p-4 shadow-sm">
         <h2 className="text-xl font-semibold">En resumen</h2>
@@ -35,13 +35,13 @@ export default function Privacidad() {
           <li>Guardamos tu cuenta, tu ropa y tus tallas para recomendarte qué ponerte.</li>
           <li>No vendemos tus datos, no hay publicidad y no te seguimos por internet.</li>
           <li>La IA recibe los datos de tu ropa, sin tu nombre ni tu correo.</li>
-          <li>Puedes llevarte una copia o borrarlo todo cuando quieras, desde «Perfil».</li>
+          <li>Puedes llevarte una copia o eliminarlo todo cuando quieras, desde «Perfil».</li>
         </Lista>
       </section>
 
       <Apartado titulo="Quién es el responsable">
         <p>
-          {NOMBRE ?? 'La persona que desarrolla Visteme'}
+          {NOMBRE ?? 'La persona que desarrolla Vísteme'}
           {CORREO && (
             <>
               . Para cualquier duda o para ejercer tus derechos, escribe a{' '}
@@ -87,7 +87,7 @@ export default function Privacidad() {
           </li>
         </Lista>
         <p>
-          Las recomendaciones las elige una IA de forma automática. Son solo sugerencias y no tienen
+          Las recomendaciones las elige una IA de forma automática. Son solo orientativas y no tienen
           ningún efecto legal.
         </p>
       </Apartado>
@@ -113,7 +113,7 @@ export default function Privacidad() {
           IP, igual que si la visitaras.
         </p>
         <p>
-          Otras personas que usan Visteme no pueden ver tu armario. El responsable puede acceder a la
+          Otras personas que usan Vísteme no pueden ver tu armario. El responsable puede acceder a la
           base de datos para mantener la app.
         </p>
       </Apartado>
@@ -121,7 +121,7 @@ export default function Privacidad() {
       <Apartado titulo="Cuánto tiempo">
         <Lista>
           <li>
-            Tus datos, hasta que los borres. Al borrar la cuenta desaparecen en el momento, y del
+            Tus datos, hasta que los borres. Al eliminar la cuenta desaparecen en el momento, y del
             gasto de IA queda solo la cifra, sin saber de quién era.
           </li>
           <li>
@@ -138,7 +138,7 @@ export default function Privacidad() {
         <p>
           Puedes acceder a tus datos, corregirlos, borrarlos, llevártelos, limitar su uso u oponerte.
           Casi todo se hace desde la app: edita tus prendas en «Armario», y en «Perfil» guarda una
-          copia o borra tu cuenta. Para lo demás, escríbenos.
+          copia o elimina tu cuenta. Para lo demás, escríbenos.
         </p>
         <p>
           Si crees que no los hemos respetado, puedes reclamar ante la{' '}
@@ -150,12 +150,12 @@ export default function Privacidad() {
       </Apartado>
 
       <Apartado titulo="Edad mínima">
-        <p>Hay que tener 14 años o más para usar Visteme.</p>
+        <p>Hay que tener 14 años o más para usar Vísteme.</p>
       </Apartado>
 
       <Apartado titulo="Cookies">
         <p>
-          Visteme no usa cookies de publicidad ni de medición, y por eso no te pedimos que las
+          Vísteme no usa cookies de publicidad ni de medición, y por eso no te pedimos que las
           aceptes. En tu dispositivo se guarda solo lo necesario para que funcione:
         </p>
         <Lista>
@@ -163,8 +163,8 @@ export default function Privacidad() {
             <b>Tu sesión,</b> para no tener que entrar cada vez. Hasta que pulses «Salir».
           </li>
           <li>
-            <b>Los últimos outfits y sugerencias,</b> para no volver a pedirlos, y{' '}
-            <b>la fecha de tu última copia.</b> Hasta que borres la cuenta o los datos del navegador.
+            <b>Los últimos conjuntos y recomendaciones,</b> para no volver a pedirlos, y{' '}
+            <b>la fecha de tu última copia</b> y <b>si ya has visto la guía.</b> Hasta que elimines la cuenta o los datos del navegador.
           </li>
           <li>
             <b>La propia app,</b> para que abra más rápido.

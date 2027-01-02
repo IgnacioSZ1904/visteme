@@ -21,8 +21,8 @@ export default function CabeceraPerfil({ usuario }: { usuario: User }) {
   const favorita = datos?.masPuesta
   const cifras = [
     [datos?.prendas, 'Prendas'],
-    [datos?.dias, 'Días apuntados'],
-    [datos?.conCincoEstrellas, 'Con 5 estrellas'],
+    [datos?.dias, 'Días registrados'],
+    [datos?.valoradas, 'Valoraciones'],
   ] as const
 
   return (
@@ -41,7 +41,7 @@ export default function CabeceraPerfil({ usuario }: { usuario: User }) {
       </div>
       <dl className="grid grid-cols-3 rounded-2xl bg-white py-4 shadow-sm">
         {cifras.map(([cifra, titulo]) => (
-          <div key={titulo} className="flex flex-col-reverse px-1">
+          <div key={titulo} className="flex flex-col-reverse justify-end px-1">
             <dt className="text-xs text-stone-600">{titulo}</dt>
             <dd className="text-2xl font-semibold">{cifra ?? '–'}</dd>
           </div>

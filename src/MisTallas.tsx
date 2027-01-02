@@ -50,7 +50,7 @@ export default function MisTallas() {
       <h2 className="text-xl font-semibold">Mis tallas</h2>
       <p className="text-stone-600">
         Rellena solo lo que quieras. La altura y cómo te gusta la ropa se enviarán a la IA para
-        elegir tus outfits, sin tu nombre ni tu correo.
+        elegir tus conjuntos, sin tu nombre ni tu correo.
       </p>
       {!perfil && !errores.general && <p role="status">Cargando…</p>}
       {perfil && (

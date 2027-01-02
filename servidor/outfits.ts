@@ -24,7 +24,7 @@ export async function outfits(request: Request): Promise<Response> {
 
   const candidatas = fija ? compatibles(armario.prendas, fija) : armario.prendas
   const falta = queFalta(candidatas)
-  if (falta) return error(422, `Para un outfit te falta ${falta}.`)
+  if (falta) return error(422, `Para un conjunto te falta ${falta}.`)
 
   // La fijada va la primera, y así no se queda fuera del reparto.
   const prendas = fija

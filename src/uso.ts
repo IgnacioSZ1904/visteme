@@ -48,7 +48,7 @@ export function estadisticas<T extends ConUsos & { archivada: boolean; valoracio
   return {
     prendas: enUso.length,
     dias: new Set(prendas.flatMap((p) => p.usos)).size,
-    conCincoEstrellas: enUso.filter((p) => p.valoracion === 5).length,
+    valoradas: enUso.filter((p) => p.valoracion !== undefined).length,
     masPuesta: primera?.usos.length > 0 ? primera : undefined,
   }
 }

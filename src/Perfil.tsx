@@ -4,11 +4,18 @@ import BorrarCuenta from './BorrarCuenta.tsx'
 import CabeceraPerfil from './CabeceraPerfil.tsx'
 import CopiaArmario from './CopiaArmario.tsx'
 import { ENLACE } from './estilos.ts'
+import Guia from './Guia.tsx'
 import MisTallas from './MisTallas.tsx'
 import { supabase } from './supabase.ts'
 import UsoIA from './UsoIA.tsx'
 
-const OPCIONES = ['Mis tallas', 'Copia de tu armario', 'Uso de la IA', 'Borrar cuenta'] as const
+const OPCIONES = [
+  'Mis tallas',
+  'Cómo se usa',
+  'Copia de seguridad',
+  'Configuración de IA',
+  'Eliminar cuenta',
+] as const
 type Opcion = (typeof OPCIONES)[number]
 
 const FILA = 'flex w-full items-center justify-between px-4 py-4 text-left'
@@ -65,12 +72,19 @@ export default function Perfil({ usuario }: { usuario: User }) {
         </>
       )}
       {abierta === 'Mis tallas' && <MisTallas />}
-      {abierta === 'Copia de tu armario' && <CopiaArmario usuario={usuario.id} />}
-      {abierta === 'Uso de la IA' && <UsoIA />}
-      {abierta === 'Borrar cuenta' && (
+      {abierta === 'Cómo se usa' && (
+        <Guia
+          final="Entendido"
+          alTerminar={() => setAbierta(undefined)}
+          alSaltar={() => setAbierta(undefined)}
+        />
+      )}
+      {abierta === 'Copia de seguridad' && <CopiaArmario usuario={usuario.id} />}
+      {abierta === 'Configuración de IA' && <UsoIA />}
+      {abierta === 'Eliminar cuenta' && (
         <BorrarCuenta
           usuario={usuario.id}
-          alIrACopia={() => setAbierta('Copia de tu armario')}
+          alIrACopia={() => setAbierta('Copia de seguridad')}
         />
       )}
     </div>

@@ -10,7 +10,7 @@ export async function borrarCuenta(request: Request): Promise<Response> {
   const { confirmacion } = ((await request.json().catch(() => null)) ?? {}) as {
     confirmacion?: unknown
   }
-  if (confirmacion !== 'BORRAR') return error(400, 'Falta la confirmación')
+  if (confirmacion !== 'ELIMINAR') return error(400, 'Falta la confirmación')
   const persona = await identificar(request)
   if (!persona) return error(401, 'Hay que iniciar sesión')
 
@@ -21,7 +21,7 @@ export async function borrarCuenta(request: Request): Promise<Response> {
     if (fallo) throw fallo
   } catch (e) {
     console.error('No se ha podido borrar una cuenta', e)
-    return error(500, 'No se ha podido borrar todo. Prueba otra vez para terminar.')
+    return error(500, 'No se ha podido eliminar todo. Prueba otra vez para terminar.')
   }
   return Response.json({ ok: true })
 }

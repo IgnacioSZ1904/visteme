@@ -43,6 +43,7 @@ export default function Outfits({ usuario, idFija, alFijar }: Props) {
   }, [])
 
   const disponibles = prendas?.filter((p) => !p.archivada && !estaPendiente(p)) ?? []
+  const vacio = prendas?.every((p) => p.archivada)
   const falta = prendas && queFalta(disponibles)
   const fija = disponibles.find((p) => p.id === idFija)
   const faltaConFija = fija && queFalta(compatibles(disponibles, fija))
@@ -96,9 +97,12 @@ export default function Outfits({ usuario, idFija, alFijar }: Props) {
   return (
     <div className="flex w-full max-w-sm flex-col gap-4">
       {!prendas && !error && <p className="text-stone-600">Cargando…</p>}
-      {falta && (
+      {vacio && (
+        <p>Añade prendas a tu armario para generar combinaciones y descubrir nuevos conjuntos.</p>
+      )}
+      {falta && !vacio && (
         <p>
-          Para un outfit te falta {falta}. Añádelo en «Armario»
+          Para un conjunto te falta {falta}. Añádelo en «Armario»
           {prendas.some((p) => !p.archivada && estaPendiente(p)) &&
             ' o completa los datos de las prendas pendientes'}
           .
@@ -179,7 +183,7 @@ export default function Outfits({ usuario, idFija, alFijar }: Props) {
         </p>
       )}
       {visible && !pidiendo && (
-        <section ref={seccion} aria-label="Outfit" className="flex scroll-mb-24 flex-col gap-4">
+        <section ref={seccion} aria-label="Conjunto" className="flex scroll-mb-24 flex-col gap-4">
           <ImagenOutfit key={clave} prendas={visible.prendas} />
           {aviso && <p className="rounded-xl bg-amber-100 px-4 py-2 text-left">{aviso}</p>}
           <p className="text-left">{visible.motivo}</p>

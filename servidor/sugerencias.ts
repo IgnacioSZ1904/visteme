@@ -66,7 +66,7 @@ export async function sugerencias(request: Request): Promise<Response> {
       return error(429, 'Se han agotado las búsquedas en tiendas. Prueba más tarde.')
     }
     console.error(e)
-    return error(502, 'No se han podido buscar sugerencias. Prueba más tarde.')
+    return error(502, 'No se han podido buscar recomendaciones. Prueba más tarde.')
   }
 }
 

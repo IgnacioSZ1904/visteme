@@ -10,7 +10,7 @@ type Props = {
   alIrACopia: () => void
 }
 
-const CONFIRMACION = 'BORRAR'
+const CONFIRMACION = 'ELIMINAR'
 
 export default function BorrarCuenta({ usuario, alIrACopia }: Props) {
   const [texto, setTexto] = useState('')
@@ -26,7 +26,7 @@ export default function BorrarCuenta({ usuario, alIrACopia }: Props) {
     const r = await llamar(
       '/api/borrar-cuenta',
       { confirmacion: CONFIRMACION },
-      'No se ha podido borrar la cuenta. Prueba más tarde.',
+      'No se ha podido eliminar la cuenta. Prueba más tarde.',
     )
     if (r.error !== undefined) {
       setError(r.error)
@@ -39,9 +39,9 @@ export default function BorrarCuenta({ usuario, alIrACopia }: Props) {
 
   return (
     <form onSubmit={borrar} className="flex flex-col gap-4 text-left">
-      <h2 className="text-xl font-semibold">Borrar cuenta</h2>
+      <h2 className="text-xl font-semibold">Eliminar cuenta</h2>
       <p>
-        Se borrarán ahora mismo tu cuenta, tus prendas con sus fotos, lo que has apuntado y tus
+        Se eliminarán ahora mismo tu cuenta, tus prendas con sus fotos, lo que has apuntado y tus
         tallas. No se puede deshacer.
       </p>
       <p>
@@ -72,7 +72,7 @@ export default function BorrarCuenta({ usuario, alIrACopia }: Props) {
         disabled={!confirmado || borrando}
         className="w-full rounded-full bg-red-700 px-6 py-3 font-medium text-white disabled:opacity-50"
       >
-        {borrando ? 'Borrando…' : 'Borrar mi cuenta'}
+        {borrando ? 'Eliminando…' : 'Eliminar mi cuenta'}
       </button>
     </form>
   )

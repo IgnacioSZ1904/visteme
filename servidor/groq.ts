@@ -105,7 +105,7 @@ Para elegir:
 - Procura no repetir una prenda de arriba o de cuerpo entero que se haya puesto en los últimos ${DIAS_AVISO} días. Hazlo solo si no hay otra que funcione. El resto se puede repetir.
 - Ten en cuenta cómo le queda cada prenda y por qué. Decide tú si una mal valorada merece la pena.
 - Ten en cuenta su altura y si le gusta la ropa ajustada, normal o ancha.
-En prendas, pon solo números de la lista. En motivo, explica en una o dos frases cortas por qué funciona, hablándole de tú, sin números de prenda ni mencionar su altura.`
+En prendas, pon solo números de la lista. En motivo, explica en una o dos frases cortas por qué funciona, hablándole de tú, sin números de prenda ni mencionar su altura. Di «conjunto», no «outfit».`
 
 export type PrendaElegible = {
   tipo: Tipo

@@ -10,7 +10,7 @@ const deleteUser = vi.fn()
 const remove = vi.fn()
 let fotos: string[]
 
-const pedir = (cuerpo: object = { confirmacion: 'BORRAR' }) =>
+const pedir = (cuerpo: object = { confirmacion: 'ELIMINAR' }) =>
   borrarCuenta(
     new Request('https://visteme.test', { method: 'POST', body: JSON.stringify(cuerpo) }),
   )
@@ -47,7 +47,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs())
 
 test('borra todas mis fotos y después mi cuenta, y nada de otra persona', async () => {
-  expect((await pedir({ confirmacion: 'BORRAR', id: 'luis' })).status).toBe(200)
+  expect((await pedir({ confirmacion: 'ELIMINAR', id: 'luis' })).status).toBe(200)
   expect(fotos).toEqual(['luis/1.webp'])
   expect(deleteUser.mock.calls).toEqual([['ana']])
 })

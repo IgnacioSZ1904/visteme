@@ -7,9 +7,9 @@ vi.mock('./llamar.ts', () => ({ llamar }))
 vi.mock('./supabase.ts', () => ({ supabase: { auth: { signOut } } }))
 
 const alIrACopia = vi.fn()
-const boton = () => screen.getByRole('button', { name: 'Borrar mi cuenta' })
+const boton = () => screen.getByRole('button', { name: 'Eliminar mi cuenta' })
 const escribir = (value: string) =>
-  fireEvent.change(screen.getByLabelText('Escribe BORRAR para confirmar'), { target: { value } })
+  fireEvent.change(screen.getByLabelText('Escribe ELIMINAR para confirmar'), { target: { value } })
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -21,7 +21,7 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-test('solo borra tras escribir BORRAR, y deja el móvil limpio', async () => {
+test('solo borra tras escribir ELIMINAR, y deja el móvil limpio', async () => {
   llamar.mockResolvedValue({ datos: { ok: true } })
   expect(boton()).toBeDisabled()
   escribir('borra')
@@ -29,12 +29,12 @@ test('solo borra tras escribir BORRAR, y deja el móvil limpio', async () => {
   fireEvent.submit(boton().closest('form')!)
   expect(llamar).not.toHaveBeenCalled()
 
-  escribir('borrar ')
+  escribir('eliminar ')
   fireEvent.click(boton())
   await vi.waitFor(() => expect(signOut).toHaveBeenCalledWith({ scope: 'local' }))
   expect(llamar).toHaveBeenCalledWith(
     '/api/borrar-cuenta',
-    { confirmacion: 'BORRAR' },
+    { confirmacion: 'ELIMINAR' },
     expect.anything(),
   )
   expect(Object.keys(localStorage)).toEqual(['outfits-luis'])
@@ -42,7 +42,7 @@ test('solo borra tras escribir BORRAR, y deja el móvil limpio', async () => {
 
 test('si falla lo dice, no sale y se puede repetir', async () => {
   llamar.mockResolvedValue({ error: 'No se ha podido borrar todo.' })
-  escribir('BORRAR')
+  escribir('ELIMINAR')
   fireEvent.click(boton())
   expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido borrar todo.')
   expect(signOut).not.toHaveBeenCalled()

@@ -85,7 +85,7 @@ test('al recuperar cuenta lo que ha pasado', async () => {
 })
 
 test.each([
-  [new CopiaNoValida(), 'no es una copia de Visteme'],
+  [new CopiaNoValida(), 'no es una copia de Vísteme'],
   [new Error('red'), 'No se ha podido recuperar la copia'],
 ])('si falla al recuperar, lo dice', async (fallo, texto) => {
   copias.recuperarCopia.mockRejectedValue(fallo)

@@ -45,7 +45,10 @@ export default function Sugerencias({ usuario }: { usuario: string }) {
     <div className="flex w-full max-w-sm flex-col gap-4">
       {!prendas && !error && <p className="text-stone-600">Cargando…</p>}
       {prendas && disponibles.length === 0 && (
-        <p>Para sugerirte algo necesito conocer tu ropa. Añade alguna prenda en «Armario».</p>
+        <p>
+          Registra tus prendas para recibir recomendaciones de artículos que complementen tu
+          armario.
+        </p>
       )}
       {disponibles.length > 0 && (
         <>
@@ -68,7 +71,7 @@ export default function Sugerencias({ usuario }: { usuario: string }) {
             disabled={pidiendo || cupo.agotado}
             className={BOTON}
           >
-            {pidiendo ? 'Mirando en las tiendas…' : 'Sugerir prendas'}
+            {pidiendo ? 'Mirando en las tiendas…' : 'Buscar recomendaciones'}
           </button>
         </>
       )}

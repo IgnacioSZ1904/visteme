@@ -7,7 +7,7 @@ export function pedirSugerencias(tipo?: Tipo) {
   return llamar<{ sugerencias: Sugerencia[] }>(
     '/api/sugerencias',
     { tipo },
-    'No se han podido buscar sugerencias. Prueba más tarde.',
+    'No se han podido buscar recomendaciones. Prueba más tarde.',
   )
 }
 

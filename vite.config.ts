@@ -18,8 +18,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Visteme',
-        short_name: 'Visteme',
+        name: 'Vísteme',
+        short_name: 'Vísteme',
         description: 'Tu armario virtual',
         lang: 'es',
         display: 'standalone',

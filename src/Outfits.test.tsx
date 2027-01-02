@@ -67,7 +67,7 @@ test('pido con un plan y paso de uno a otro sin volver a pedir', async () => {
   // El efecto que baja hasta ellos va después de pintarlos.
   await vi.waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1))
   expect(llamar).toHaveBeenCalledWith('/api/outfits', { plan: 'elegante' }, expect.anything())
-  const imagen = within(screen.getByRole('region', { name: 'Outfit' }))
+  const imagen = within(screen.getByRole('region', { name: 'Conjunto' }))
   expect(imagen.getByRole('button', { name: /camisa/ })).toBeInTheDocument()
   expect(imagen.getByRole('button', { name: /vaquero/ })).toBeInTheDocument()
 
@@ -100,6 +100,13 @@ test('no enseña un outfit con algo que ya se ha archivado', async () => {
   await abrir()
   expect(screen.getByText('Más fresco.')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Otro/ })).not.toBeInTheDocument()
+})
+
+test('sin ropa, dice que hay que añadirla', async () => {
+  cargarPrendas.mockResolvedValue([])
+  render(<Pantalla usuario="ana" />)
+  expect(await screen.findByText(/Añade prendas a tu armario/)).toBeInTheDocument()
+  expect(screen.queryByText(/te falta/)).not.toBeInTheDocument()
 })
 
 test('si falta ropa, dice qué falta y no deja pedir', async () => {

@@ -6,7 +6,7 @@ export function pedirOutfits(plan: Plan, fija?: string) {
   return llamar<{ outfits: Outfit[] }>(
     '/api/outfits',
     { plan, fija },
-    'No se ha podido pedir el outfit. Prueba más tarde.',
+    'No se ha podido generar el conjunto. Prueba más tarde.',
   )
 }
 

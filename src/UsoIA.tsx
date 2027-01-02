@@ -4,7 +4,7 @@ import { cargarCupos } from './cupos.ts'
 import { ERROR } from './estilos.ts'
 
 const TITULOS: [NombreCupo, string][] = [
-  ['outfits', 'Outfits y sugerencias'],
+  ['outfits', 'Conjuntos y recomendaciones'],
   ['prendas', 'Completar prendas y elegir en tiendas'],
   ['busquedas', 'Búsquedas de fotos y tiendas'],
 ]
@@ -22,9 +22,9 @@ export default function UsoIA() {
 
   return (
     <section className="flex flex-col gap-4 text-left">
-      <h2 className="text-xl font-semibold">Uso de la IA</h2>
+      <h2 className="text-xl font-semibold">Configuración de IA</h2>
       <p className="text-stone-600">
-        La IA es gratis y se reparte entre todos los que usan Visteme. Lo gastado se recupera poco a
+        La IA es gratis y se reparte entre todos los que usan Vísteme. Lo gastado se recupera poco a
         poco durante las 24 horas siguientes, y las búsquedas, cada mes. Las cifras son aproximadas.
       </p>
       {!cupos && !error && <p role="status">Cargando…</p>}

@@ -55,14 +55,21 @@ test('el botón de entrar abre Google', () => {
   })
 })
 
-test('con sesión empieza en los outfits, cambia de sección', () => {
+test('con sesión empieza en el armario y cambia de sección', () => {
   window.scrollTo = vi.fn()
   conSesion({ user: { id: '1' } })
   render(<App />)
   const ir = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 
-  expect(screen.getByText('Aquí van los outfits')).toBeInTheDocument()
+  expect(screen.getByText('Aquí va el armario')).not.toHaveClass('hidden')
   expect(screen.queryByRole('button', { name: 'Entrar con Google' })).not.toBeInTheDocument()
+
+  const titulo = () => screen.getByRole('heading', { level: 1 }).textContent
+  expect(titulo()).toBe('Mi armario')
+
+  ir('Conjuntos')
+  expect(titulo()).toBe('Mis conjuntos')
+  expect(screen.getByText('Aquí van los outfits')).toBeInTheDocument()
   expect(screen.getByText('Aquí va el armario')).toHaveClass('hidden')
 
   ir('Armario')
@@ -72,7 +79,7 @@ test('con sesión empieza en los outfits, cambia de sección', () => {
   ir('Combinar')
   expect(screen.getByText('Aquí van los outfits con p1')).toBeInTheDocument()
 
-  ir('Sugerencias')
+  ir('Recomendaciones')
   expect(screen.getByText('Aquí van las sugerencias')).toBeInTheDocument()
 
   ir('Perfil')

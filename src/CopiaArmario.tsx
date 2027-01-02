@@ -24,7 +24,7 @@ export default function CopiaArmario({ usuario }: { usuario: string }) {
       await tarea()
     } catch (e) {
       console.error(e)
-      if (e instanceof CopiaNoValida) setError('Ese archivo no es una copia de Visteme o está dañado.')
+      if (e instanceof CopiaNoValida) setError('Ese archivo no es una copia de Vísteme o está dañado.')
       else if (que === 'preparando') setError('No se ha podido preparar la copia. Prueba otra vez.')
       else setError('No se ha podido recuperar la copia. Prueba otra vez.')
     }
@@ -64,7 +64,7 @@ export default function CopiaArmario({ usuario }: { usuario: string }) {
 
   return (
     <section className="flex w-full max-w-sm flex-col gap-4 text-left">
-      <h2 className="text-xl font-semibold">Copia de tu armario</h2>
+      <h2 className="text-xl font-semibold">Copia de seguridad</h2>
       <p className="text-stone-600">
         Guarda en un archivo tus prendas, sus fotos y tus tallas. Al recuperarlo se añade lo que
         falte, sin cambiar lo que ya tienes. Quien tenga el archivo podrá ver tu armario.

@@ -41,7 +41,7 @@ const sugerencia = (tipo: string, mas = {}) => ({
 const pulsar = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 async function abrir(usuario = 'ana') {
   render(<Sugerencias usuario={usuario} />)
-  await screen.findByRole('button', { name: 'Sugerir prendas' })
+  await screen.findByRole('button', { name: 'Buscar recomendaciones' })
 }
 
 beforeEach(() => {
@@ -60,7 +60,7 @@ afterEach(cleanup)
 
 test('veo cada sugerencia con su enlace, mi talla y las prendas mías con las que combina', async () => {
   await abrir()
-  pulsar('Sugerir prendas')
+  pulsar('Buscar recomendaciones')
   const enlaces = await screen.findAllByRole('link', { name: 'Ver en Zara' })
   expect(enlaces[0]).toHaveAttribute('href', 'https://www.zara.com/es/es/jersey-p02971397.html')
   expect(enlaces[0]).toHaveAttribute('rel', 'noreferrer')
@@ -76,14 +76,14 @@ test('veo cada sugerencia con su enlace, mi talla y las prendas mías con las qu
 test('puedo pedir un tipo concreto', async () => {
   await abrir()
   fireEvent.change(screen.getByLabelText(/Qué buscas/), { target: { value: 'botas' } })
-  pulsar('Sugerir prendas')
+  pulsar('Buscar recomendaciones')
   await screen.findByText('Un jersey')
   expect(llamar).toHaveBeenCalledWith('/api/sugerencias', { tipo: 'botas' }, expect.anything())
 })
 
 test('al volver siguen las últimas sin gastar otra búsqueda, solo para esa persona', async () => {
   await abrir()
-  pulsar('Sugerir prendas')
+  pulsar('Buscar recomendaciones')
   await screen.findByText('Un jersey')
   cleanup()
   await abrir()
@@ -99,7 +99,7 @@ test('si algo falla, lo explica y conserva las anteriores', async () => {
   cargarPerfil.mockRejectedValue(new Error('sin red'))
   llamar.mockResolvedValue({ error: 'Se han agotado las búsquedas en tiendas.' })
   await abrir()
-  pulsar('Sugerir prendas')
+  pulsar('Buscar recomendaciones')
   expect(await screen.findByRole('alert')).toHaveTextContent('Se han agotado')
   expect(screen.getByText('Un jersey')).toBeInTheDocument()
 })
@@ -107,7 +107,7 @@ test('si algo falla, lo explica y conserva las anteriores', async () => {
 test('sin ropa, dice que hay que añadirla', async () => {
   cargarPrendas.mockResolvedValue([])
   render(<Sugerencias usuario="ana" />)
-  expect(await screen.findByText(/Añade alguna prenda/)).toBeInTheDocument()
+  expect(await screen.findByText(/Registra tus prendas/)).toBeInTheDocument()
   expect(screen.queryByRole('button')).not.toBeInTheDocument()
 })
 
@@ -117,5 +117,5 @@ test('sin búsquedas suficientes no deja pedir', async () => {
   })
   await abrir()
   expect(await screen.findByText(/agotado las búsquedas/)).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Sugerir prendas' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Buscar recomendaciones' })).toBeDisabled()
 })

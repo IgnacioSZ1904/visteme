@@ -21,7 +21,7 @@ test('enseña lo que queda de cada cupo y lo que he gastado', async () => {
   })
   render(<UsoIA />)
   expect(await screen.findByText('Quedan unas 40 peticiones')).toBeInTheDocument()
-  expect(screen.getByRole('meter', { name: 'Outfits y sugerencias' })).toHaveAttribute(
+  expect(screen.getByRole('meter', { name: 'Conjuntos y recomendaciones' })).toHaveAttribute(
     'aria-valuenow',
     '60',
   )

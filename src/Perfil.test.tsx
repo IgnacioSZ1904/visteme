@@ -44,7 +44,7 @@ test('enseña mis datos y las estadísticas del armario', async () => {
   expect(screen.getByText('ana@example.com')).toBeInTheDocument()
   expect(await screen.findByText('camisa Zara Basic')).toBeInTheDocument()
   expect(screen.getByText('2 días')).toBeInTheDocument()
-  expect(cifras()).toEqual(['2', '5', '1'])
+  expect(cifras()).toEqual(['2', '5', '2'])
 })
 
 test('con el armario vacío no hay prenda más puesta', async () => {
@@ -64,7 +64,9 @@ test('abro cada opción, vuelvo y puedo salir, aunque fallen las estadísticas',
   expect(screen.getByText('Aquí van las tallas')).toBeInTheDocument()
   expect(screen.queryByText('ana@example.com')).not.toBeInTheDocument()
   pulsar('Volver al perfil')
-  pulsar('Copia de tu armario')
+  pulsar('Cómo se usa')
+  pulsar('Saltar')
+  pulsar('Copia de seguridad')
   expect(screen.getByText('Aquí va la copia')).toBeInTheDocument()
   pulsar('Volver al perfil')
   pulsar('Salir')
