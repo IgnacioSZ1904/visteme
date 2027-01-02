@@ -9,13 +9,10 @@ const zonaDe = ({ tipo }: Pick<Prenda, 'tipo'>): Zona | undefined => tipo && TIP
 
 type ConTipo = Pick<Prenda, 'tipo'>
 
-// Lo que falta en el armario para poder vestirse, o undefined si se puede.
-export function queFalta(prendas: ConTipo[]): string | undefined {
+// Si con estas prendas da para vestirse.
+export function hayConjunto(prendas: ConTipo[]): boolean {
   const zonas = new Set(prendas.map(zonaDe))
-  if (zonas.has('cuerpo entero') || (zonas.has('arriba') && zonas.has('abajo'))) return undefined
-  if (zonas.has('arriba')) return 'algo de abajo, como un pantalón o una falda'
-  if (zonas.has('abajo')) return 'algo de arriba, como una camiseta o una camisa'
-  return 'algo de arriba y algo de abajo, o un vestido o un mono'
+  return zonas.has('cuerpo entero') || (zonas.has('arriba') && zonas.has('abajo'))
 }
 
 // Las prendas que pueden ir con la fijada, ella incluida.

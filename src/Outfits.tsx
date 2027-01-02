@@ -5,7 +5,7 @@ import { BOTON, ENLACE, ERROR } from './estilos.ts'
 import ImagenOutfit from './ImagenOutfit.tsx'
 import ImagenPrenda from './ImagenPrenda.tsx'
 import MeLoPongo from './MeLoPongo.tsx'
-import { compatibles, type Plan, queFalta } from './outfit.ts'
+import { compatibles, hayConjunto, type Plan } from './outfit.ts'
 import { pedirOutfits, recordarOutfits, ultimosOutfits } from './outfits.ts'
 import { ESTILOS, estaPendiente } from './prenda.ts'
 import { cargarPrendas, type PrendaGuardada } from './prendas.ts'
@@ -44,9 +44,9 @@ export default function Outfits({ usuario, idFija, alFijar }: Props) {
 
   const disponibles = prendas?.filter((p) => !p.archivada && !estaPendiente(p)) ?? []
   const vacio = prendas?.every((p) => p.archivada)
-  const falta = prendas && queFalta(disponibles)
+  const faltan = prendas && !hayConjunto(disponibles)
   const fija = disponibles.find((p) => p.id === idFija)
-  const faltaConFija = fija && queFalta(compatibles(disponibles, fija))
+  const faltanConFija = fija && !hayConjunto(compatibles(disponibles, fija))
 
   function cerrarSelector() {
     setEligiendo(false)
@@ -97,18 +97,15 @@ export default function Outfits({ usuario, idFija, alFijar }: Props) {
   return (
     <div className="flex w-full max-w-sm flex-col gap-4">
       {!prendas && !error && <p className="text-stone-600">Cargando…</p>}
-      {vacio && (
-        <p>Añade prendas a tu armario para generar combinaciones y descubrir nuevos conjuntos.</p>
-      )}
-      {falta && !vacio && (
+      {faltan && (
         <p>
-          Para un conjunto te falta {falta}. Añádelo en «Armario»
+          Añade {!vacio && 'más '}prendas a tu armario para generar combinaciones y descubrir nuevos
+          conjuntos.
           {prendas.some((p) => !p.archivada && estaPendiente(p)) &&
-            ' o completa los datos de las prendas pendientes'}
-          .
+            ' También puedes completar los datos de las prendas pendientes.'}
         </p>
       )}
-      {prendas && !falta && (
+      {prendas && !faltan && (
         <>
           <div role="group" aria-label="Plan" className="flex flex-wrap justify-center gap-2">
             {[undefined, ...ESTILOS].map((opcion) => (
@@ -163,14 +160,14 @@ export default function Outfits({ usuario, idFija, alFijar }: Props) {
               Partir de una prenda
             </button>
           )}
-          {faltaConFija && <p>Para combinarla te falta {faltaConFija}.</p>}
+          {faltanConFija && <p>Añade más prendas a tu armario para combinarla.</p>}
           {cupo.aviso && (
             <p className="rounded-xl bg-amber-100 px-4 py-2 text-left">{cupo.aviso}</p>
           )}
           <button
             type="button"
             onClick={pedir}
-            disabled={pidiendo || faltaConFija !== undefined || cupo.agotado}
+            disabled={pidiendo || faltanConFija || cupo.agotado}
             className={BOTON}
           >
             {pidiendo ? 'Eligiendo tu ropa…' : '¿Qué me pongo?'}

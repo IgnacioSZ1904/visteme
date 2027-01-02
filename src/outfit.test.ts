@@ -1,19 +1,18 @@
 import { expect, test } from 'vitest'
-import { compatibles, esConjunto, queFalta } from './outfit.ts'
+import { compatibles, esConjunto, hayConjunto } from './outfit.ts'
 import type { Tipo } from './prenda.ts'
 
 const ropa = (...tipos: Tipo[]) => tipos.map((tipo) => ({ tipo }))
 
 test.each([
-  [ropa('camisa', 'vaquero'), undefined],
-  [ropa('vestido'), undefined],
-  [ropa('camisa', 'botas'), /abajo/],
-  [ropa('falda'), /arriba/],
-  [ropa('gorra'), /arriba.*abajo.*vestido/],
-  [[], /arriba.*abajo.*vestido/],
-])('dice qué falta para vestirse (%#)', (prendas, falta) => {
-  if (falta) expect(queFalta(prendas)).toMatch(falta)
-  else expect(queFalta(prendas)).toBeUndefined()
+  [ropa('camisa', 'vaquero'), true],
+  [ropa('vestido'), true],
+  [ropa('camisa', 'botas'), false],
+  [ropa('falda'), false],
+  [ropa('gorra'), false],
+  [[], false],
+])('dice si da para vestirse (%#)', (prendas, da) => {
+  expect(hayConjunto(prendas)).toBe(da)
 })
 
 test.each([
@@ -44,8 +43,8 @@ test.each([
 
 test('una camisa no se completa con un vestido', () => {
   const armario = ropa('camisa', 'vestido', 'zapatos')
-  expect(queFalta(armario)).toBeUndefined()
-  expect(queFalta(compatibles(armario, armario[0]))).toMatch(/abajo/)
+  expect(hayConjunto(armario)).toBe(true)
+  expect(hayConjunto(compatibles(armario, armario[0]))).toBe(false)
 })
 
 test('sin calzado en el armario, no lo exige', () => {

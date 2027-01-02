@@ -1,4 +1,4 @@
-import { compatibles, esConjunto, type Outfit, PROPUESTAS, queFalta } from '../src/outfit.js'
+import { compatibles, esConjunto, type Outfit, hayConjunto, PROPUESTAS } from '../src/outfit.js'
 import { ESTILOS, type Estilo, TIPOS } from '../src/prenda.js'
 import { type Elegible, leerArmario, MAXIMO, repartir } from './armario.js'
 import { error, identificar, variable } from './comun.js'
@@ -23,8 +23,7 @@ export async function outfits(request: Request): Promise<Response> {
   if (idFija !== undefined && !fija) return error(404, 'Esa prenda ya no está en tu armario.')
 
   const candidatas = fija ? compatibles(armario.prendas, fija) : armario.prendas
-  const falta = queFalta(candidatas)
-  if (falta) return error(422, `Para un conjunto te falta ${falta}.`)
+  if (!hayConjunto(candidatas)) return error(422, 'Añade más prendas a tu armario.')
 
   // La fijada va la primera, y así no se queda fuera del reparto.
   const prendas = fija

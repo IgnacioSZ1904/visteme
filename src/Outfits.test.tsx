@@ -106,16 +106,16 @@ test('sin ropa, dice que hay que añadirla', async () => {
   cargarPrendas.mockResolvedValue([])
   render(<Pantalla usuario="ana" />)
   expect(await screen.findByText(/Añade prendas a tu armario/)).toBeInTheDocument()
-  expect(screen.queryByText(/te falta/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/más prendas/)).not.toBeInTheDocument()
 })
 
-test('si falta ropa, dice qué falta y no deja pedir', async () => {
+test('si falta ropa, pide más y no deja pedir', async () => {
   cargarPrendas.mockResolvedValue([
     prenda('c1', 'camisa'),
     prenda('v', 'vaquero', { temporadas: undefined }),
   ])
   render(<Pantalla usuario="ana" />)
-  expect(await screen.findByText(/te falta algo de abajo.*pendientes/)).toBeInTheDocument()
+  expect(await screen.findByText(/Añade más prendas a tu armario.*pendientes/)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '¿Qué me pongo?' })).not.toBeInTheDocument()
 })
 
@@ -157,7 +157,7 @@ test('puedo volver del selector sin elegir', async () => {
 test('si no hay con qué combinarla, lo dice y no deja pedir', async () => {
   cargarPrendas.mockResolvedValue([ARMARIO[0], prenda('ve', 'vestido')])
   await abrir('c1')
-  expect(screen.getByText(/Para combinarla te falta algo de abajo/)).toBeInTheDocument()
+  expect(screen.getByText(/Añade más prendas a tu armario para combinarla/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '¿Qué me pongo?' })).toBeDisabled()
   pulsar('Quitar')
   expect(screen.getByRole('button', { name: '¿Qué me pongo?' })).toBeEnabled()

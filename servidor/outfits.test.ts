@@ -177,11 +177,11 @@ test('de un armario enorme envía 80 prendas, con todas las zonas', async () => 
   expect(lineas.join()).toMatch(/zapatillas/)
 })
 
-test('si falta ropa, dice qué falta sin llamar al LLM', async () => {
+test('si falta ropa, pide más sin llamar al LLM', async () => {
   armario = [ARMARIO[0]]
   const r = await pedir()
   expect(r.status).toBe(422)
-  expect((await r.json()).error).toMatch(/algo de abajo/)
+  expect((await r.json()).error).toMatch(/Añade más prendas/)
   expect(groq).not.toHaveBeenCalled()
 })
 
@@ -229,7 +229,7 @@ test('solo devuelve los conjuntos que llevan la prenda fijada', async () => {
 
 test.each([
   ['ya no está', 'otra', 404, /ya no está/],
-  ['no se puede completar', 'c1', 422, /algo de abajo/],
+  ['no se puede completar', 'c1', 422, /Añade más prendas/],
 ])('si la prenda fijada %s, lo dice sin llamar al LLM', async (_caso, fija, status, mensaje) => {
   armario = [ARMARIO[0], prenda('ve', 'vestido')]
   const r = await pedir({ fija })
